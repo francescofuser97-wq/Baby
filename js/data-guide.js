@@ -136,7 +136,8 @@ window.GUIDE = [
     html: `
 <p>Verso i 6 mesi le riserve di ferro con cui il bimbo è nato iniziano a calare. Per questo i primi cibi dovrebbero includere spesso alimenti <strong>ricchi di ferro</strong>.</p>
 <ul>
-<li><strong>Fonti migliori:</strong> carne (manzo, vitello, tacchino, pollo), pesce, uovo.</li>
+<li><strong>Fonti migliori:</strong> carne, pesce, uovo.</li>
+<li><strong>Carne bianca</strong> (pollo, tacchino, coniglio): 2-3 volte a settimana. <strong>Carne rossa</strong> (manzo, vitello, maiale, agnello): 1-2 volte, è la più ricca di ferro. In tutto 3-4 volte.</li>
 <li><strong>Fonti vegetali:</strong> legumi (lenticchie, ceci, fagioli), cereali integrali, tahina.</li>
 <li><strong>Il trucco:</strong> abbina le fonti vegetali a frutta o verdura ricche di <strong>vitamina C</strong> (agrumi, kiwi, fragole, broccoli, peperone, pomodoro): aiuta ad assorbire il ferro.</li>
 <li><strong>Grassi buoni:</strong> olio extravergine d'oliva a crudo in ogni pappa, pesce, avocado.</li>

@@ -180,7 +180,7 @@
     ing: ["25 g di manzo magro (girello o macinato)", "1 carota", "1 patata piccola", "180 ml di brodo vegetale", "2 cucchiai di crema di riso", OIL],
     steps: ["Cuoci carne, carota e patata a pezzi nel brodo per 20 minuti, finché la carne è ben cotta.", "Frulla la carne finissima con un po' di brodo.", "Prepara la crema di riso nel brodo rimasto e unisci carne e verdure.", "Condisci con l'olio a crudo."],
     pezzi: "Polpettine morbide di manzo o strisce di carne lessa tenera, lunghe come un dito, da succhiare.",
-    tip: "La carne rossa è la fonte di ferro più facile da assorbire: dai 6 mesi, 2-3 volte alla settimana, in piccole quantità.",
+    tip: "La carne rossa è la fonte di ferro più facile da assorbire: dai 6 mesi, 1-2 volte alla settimana, in piccole quantità, alternata alla carne bianca.",
     plate: [["finger", "#9C5634", 3], ["stick", "#EE8A3C", 2]],
     bb: [["Metti 500 g d'acqua nel boccale; nel cestello la carne a pezzetti, la carota e la patata. Cuoci a vapore.", "25 min / Varoma / vel. 1"], ["Tieni 200 g di liquido e svuota il boccale. Metti carne, verdure e un po' di liquido e frulla finissimo.", "1 min / vel. 5-10 progressivamente"], ["Aggiungi il resto del liquido e la crema di riso.", "2 min / 90° / vel. 3"], ["Condisci con l'olio.", ""]] });
   meal("pappa-pollo", "Pappa con pollo, zucchine e patate", "🍗", { col: "#E9D3B4",

@@ -625,14 +625,14 @@
   }
 
   /* ---------------- 3. Dal nome del piatto ai cibi ---------------- */
-  /* Nomi che non sono ingredienti: [regola, cibi, generico]. «generico» = il tipo è certo, il cibo preciso no (pesce, verdura, frutta). */
+  /* Nomi che non sono ingredienti: [regola, cibi, generico, 1 se il tipo di carne non è detto]. «generico» = il tipo è certo, il cibo preciso no (pesce, verdura, frutta). */
   const DISH = [
     [/pesto/, ["frutta-guscio", "parmigiano"]], [/besciamell/, ["grano", "burro"]], [/lasagn|cannellon/, ["grano", "parmigiano"]], [/pizza(?!.*(margherit|mozzarell))(?=.*(pomodoro|rossa|marinar|ricott))/, ["pane", "pomodoro"]], [/pizza(?!(?!.*(margherit|mozzarell)).*(pomodoro|rossa|marinar|ricott))/, ["pane", "pomodoro", "mozzarella"]], [/cappucci[oa]/, ["verza"]], [/focacci/, ["pane"]],
     [/passatell|stracciatell/, ["uovo", "pane", "parmigiano"]], [/tortellin|ravioli|agnolott|cappellett/, ["grano", "uovo"]], [/(gnocch)(?!.*(semolin|roman))/, ["patata", "grano"]],
     [/fusill|penne|spaghett|maccheron|rigaton|farfall|conchigli|tagliatell|sedanin|pipe\b|timball|pasticcio|chiccoris/, ["grano"]], [/orzott/, ["orzo"]], [/cous ?cous/, ["grano"]], [/cracker|fett[ae] biscottat|panin|tramezzin|toast|merendin/, ["pane"]],
     [/biscott|torta|ciambell|plumcake|crostata|muffin|dolce/, ["grano"], "dolce"], [/marmellat|confettur|miele|cioccolat|budin|gelato/, [], "dolce"],
-    [/ragu di (mare|pesce)/, ["merluzzo"], "pesce"], [/ragu(?! di| vegetal| veget|.*(lenticch|pisell|legum|verdur|soia))/, ["manzo"], "carne"], [/bruscit|svizzer|hamburger(?!.*(legum|cec|verdur|pesc|pollo|tacchin))|roast ?beef|bresaol|fettin|scaloppin|brasat|bistecc|polpett(?!.*(legum|cec|lenticch|fagiol|verdur|pesc|ricott|pollo|tacchin|melanz|zucchin))|spezzatin(?!.*(pollo|tacchin|soia|maial))/, ["manzo"], "carne"], [/^(?!.*(pollo|tacchin|maial|lonza|patat|conigli|faraon|pesce)).*\barrosto/, ["manzo"], "carne"],
-    [/\bcarne\b/, ["manzo"], "carne"], [/prosciutt|\bspeck|mortadell|salam|wurstel|salsicc/, ["maiale"], "salumi"], [/\bfesa\b/, ["tacchino"]],
+    [/ragu di (mare|pesce)/, ["merluzzo"], "pesce"], [/ragu(?! di (?!carne)| vegetal| veget|.*(lenticch|pisell|legum|verdur|soia))/, ["manzo"], "carne"], [/carn[ei] bianc|pollame/, ["tacchino"], "carne"], [/bruscit|svizzer|hamburger(?!.*(legum|cec|verdur|pesc|pollo|tacchin))|roast ?beef|bresaol|brasat|bistecc|carn[ei] ross/, ["manzo"], "carne"], [/fettin|scaloppin|polpett(?!.*(legum|cec|lenticch|fagiol|verdur|pesc|ricott|pollo|tacchin|melanz|zucchin))|spezzatin(?!.*(pollo|tacchin|soia|maial))/, ["manzo"], "carne", 1], [/^(?!.*(pollo|tacchin|maial|lonza|patat|conigli|faraon|pesce)).*\barrosto/, ["manzo"], "carne", 1],
+    [/(?<!brodo di |ragu di )\bcarn[ei]\b(?! (bianc|ross))/, ["manzo"], "carne", 1], [/prosciutt|\bspeck|mortadell|salam|wurstel|salsicc/, ["maiale"], "salumi"], [/\bfesa\b/, ["tacchino"]],
     [/pesce spada|\btonno\b|palombo|verdesca/, ["merluzzo"], "predatore"], [/halibut|limand|sogliol/, ["platessa"]], [/pangasi|persico|rombo|orat|gallinell|cerni/, ["orata"]], [/seppi|totan/, ["molluschi"]], [/(filett|bastoncin|crocchett|polpett|burger|brodo|hamburger).*pesce|\bpesce\b(?! spada)/, ["merluzzo"], "pesce"],
     [/frittat|omelette|\buov|strapazzat/, ["uovo"]], [/legum|farinat|falafel|hummus/, ["ceci"], "legumi"], [/\bsoia\b/, ["tofu"]],
     [/stracchin|crescenz|robiol|primo ?sale|caciott|asiago|fontin|emmental|provolon|scamorz|caprin|casatell|squacqueron|formagg|philadelph|spalmabil/, ["mozzarella"], "formaggio"], [/caprese/, ["mozzarella", "pomodoro"]], [/parmigiana/, ["melanzana", "mozzarella", "pomodoro"]],
@@ -653,12 +653,13 @@
       const t = fix(norm(raw)).replace(/\bsenza \w+/g, " ").trim(); if (!t) return;
       const own = FOODS.filter(f => FOOD_KEYS[f.id] && FOOD_KEYS[f.id].test(t.replace(/brodo di (carne|pesce|pollo)/g, "brodo"))).map(f => f.id);
       own.forEach(id => { ids.add(id); sure.add(id); });
-      DISH.forEach(([re, list, g]) => {
-        if (!re.test(t)) return;
+      DISH.forEach(([re, list, g, vague]) => {
+        if (!re.test(t) || (vague && /carn[ei] (bianc|ross)/.test(t))) return;
         if (g === "dolce" || g === "salumi" || g === "predatore" || g === "latte") tags.add(g);
         const cat = { pesce: ["merluzzo", "platessa", "orata", "salmone", "trota", "molluschi", "crostacei"], predatore: [], carne: ["manzo", "pollo", "tacchino", "coniglio", "maiale", "agnello"], legumi: ["lenticchie", "ceci", "fagioli", "piselli"], formaggio: ["ricotta", "mozzarella"] }[g];
         if (cat && own.some(id => cat.includes(id))) return;                                  // il cibo preciso c'è già
         if ((g === "verdura" || g === "frutta") && own.some(id => id !== "patata" && (FOODS.find(f => f.id === id) || {}).cat === g)) return;
+        if (vague) tags.add("carne?");         // «arrosto», «polpette»: bianca o rossa non si sa, si conta come rossa
         list.forEach(id => { if (!ids.has(id) && g && g !== "dolce") gen[id] = g === "predatore" ? "pesce" : g; ids.add(id); if (!g) sure.add(id); });
       });
     });

@@ -57,19 +57,28 @@ const menu = o => ({ "k.nido": Object.assign({ cfg: { on: 1, days: [1, 2, 3, 4, 
 
   /* Proposta: solo i pasti di casa, equilibrati con quelli del nido */
   const a = await T.page({ route: "settimana", now, kid, data: menu() });
+  const kinds = await a.evaluate(() => ["Pollo arrosto", "Coniglio", "Carne bianca ai ferri", "Vitello", "Lonza di maiale", "Agnello", "Pasta al ragù di carne", "Arrosto", "Polpette", "Pastina in brodo di carne"].map(t => { const d = window.Nido.dish(t), g = window.Nutri.groupOf(d.ids); return (g ? g.k : "-") + (d.tags.includes("carne?") ? "?" : ""); }));
+  T.is("carne bianca e carne rossa", kinds, ["bianca", "bianca", "bianca", "rossa", "rossa", "rossa", "rossa", "rossa?", "rossa?", "-"]);
+  const wk = await a.evaluate(() => { const f = (list) => { const w = window.Nutri.week(Array.from({ length: 7 }, (_, i) => ({ d: "2027-01-" + (11 + i), meals: ["pranzo", "cena"].map((m, j) => ({ m, ids: ["riso", "carota", list[i * 2 + j]], oil: true })) })), { age: 8, of: () => ({ age: 8, feed: "misto", want: [] }) }); return { g: w.groups.filter(x => window.Nutri.fam(x.k) === "carne").map(x => [x.v, x.min, x.max, x.ok]), t: w.tips.map(x => x.t).filter(t => /^Carne [\dbr]/.test(t)) }; };
+    const X = ["ceci", "uovo", "ceci", "merluzzo", "ricotta", "salmone", "ceci", "ceci", "uovo"]; return [f(["manzo", "maiale", "agnello", "pollo", "pollo"].concat(X)), f(["pollo", "tacchino", "coniglio", "ceci", "ceci"].concat(X)), f(["pollo", "tacchino", "coniglio", "manzo", "manzo"].concat(X)), f(["pollo", "tacchino", "manzo", "ceci", "ceci"].concat(X))]; });
+  T.is("troppa carne rossa", wk[0], { g: [[2, 2, 3, 0], [3, 1, 2, 1]], t: ["Carne rossa: 3 volte, meglio non più di 2: alterna con pollo, tacchino o coniglio."] });
+  T.is("carne rossa assente", wk[1], { g: [[3, 2, 3, 0], [0, 1, 2, -1]], t: ["Carne rossa: nessuna volta, meglio 1-2: è la più ricca di ferro."] });
+  T.is("troppa carne in tutto", wk[2].t, ["Carne 5 volte fra bianca e rossa: in tutto meglio non più di 4."]);
+  T.is("due bianche e una rossa vanno bene", wk[3].t, []);
   T.is("cinque pranzi e cinque merende al nido", await a.locator(".wk-slot.nido").count(), 10);
   const seen = [];
   for (let i = 0; i < 6; i++) {
     await a.tap("[data-act=plan-auto]");
     const plan = await a.ls("k.plan");
     seen.push({ over: DAYS.filter((d, k) => { const x = plan["2027-01-" + (11 + k)]; return x && (x.pranzo || x.merenda); }).length, dinners: Object.values(plan).filter(x => x.cena).length,
-      level: await a.textContent(".wk-info .ev-head"), off: await a.locator(".fq-row.off").count(), days: await a.locator(".wk-eval.ok").count(),
+      meat: (await a.locator(".fq-row", { hasText: "Carne" }).allTextContents()).map(x => Number(x.match(/(\d)\d-\d$/)[1])), level: await a.textContent(".wk-info .ev-head"), off: await a.locator(".fq-row.off").count(), days: await a.locator(".wk-eval.ok").count(),
       same: await a.evaluate(({ plan, W }) => W.filter((w, k) => { const c = (plan["2027-01-" + (11 + k)] || {}).cena, r = c && window.RECIPES.find(x => x.id === c); return r && /pesce|platessa|merluzzo/i.test(w.join()) && /platessa|merluzzo|orata|salmone/i.test(r.t); }).length, { plan, W: WEEK }) });
   }
   T.is("niente proposte dove mangia al nido", seen.filter(x => x.over), []);
   T.is("la cena c'è sempre", seen.filter(x => x.dinners < 7), []);
   T.is("pesce a pranzo al nido: niente pesce a cena", seen.filter(x => x.same), []);
   T.is("le settimane proposte sono equilibrate", seen.filter(x => !/equilibrata|Buona/.test(x.level) || x.off > 1).map(x => x.level), []);
+  T.is("proposta: carne bianca 2-3, rossa 1-2, in tutto non più di 4", seen.map(x => x.meat).filter(([b, r]) => b < 2 || b > 3 || r < 1 || r > 2 || b + r > 4), []);
   T.is("almeno sei giornate complete su sette", seen.filter(x => x.days < 6).map(x => x.days), []);
   await a.tap("[data-act=week-eval]");
   T.is("la valutazione elenca i nutrienti e le fonti", await a.textContent(".sheet"), /Ferro[\s\S]*Calcio[\s\S]*Vitamina[\s\S]*OMS/);

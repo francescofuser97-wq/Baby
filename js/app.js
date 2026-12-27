@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "6.1.1";
+  const VERSION = "6.2.0";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -1933,7 +1933,7 @@
   const whenTxt = (d, m) => { const n = daysBetween(today0(), parseISO(d)); return (n === 0 ? "oggi" : n === 1 ? "domani" : n === -1 ? "ieri" : fmt(parseISO(d), { weekday: "long" })) + " a " + m; };
 
   // Carne, pesce, legumi, uovo, formaggi: gruppi e frequenze stanno in js/nutrizione.js
-  const GROUPS = Nutri.GROUPS, groupOf = Nutri.groupOf;
+  const GROUPS = Nutri.GROUPS, groupOf = Nutri.groupOf, fam = Nutri.fam;
   // Gruppi presenti nei pasti principali di un giorno, nido compreso
   const dayGroups = (d, but) => ["pranzo", "cena"].filter(m => m !== but).flatMap(m => { const b = mealBase(d, m), g = b && !b.unknown && (b.groups || [(groupOf(b.ids) || {}).k]); return g || []; }).filter(Boolean);
   const weekDays = start => Array.from({ length: 7 }, (_, i) => iso(addDays(start, i)));
@@ -2031,13 +2031,13 @@
   /* Che cosa aggiungere a una pappa di casa perché il pasto sia completo: cereali, una fonte di proteine e ferro, verdura, olio, frutta.
      Solo cibi già provati e di stagione, diversi da quelli del resto della giornata, a rotazione. */
   // Proteine da aggiungere alle pappe di sole verdure: il gruppo che in quella settimana manca di più e che non c'è già in giornata
-  const EASY_PROT = { legumi: ["lenticchie", "ceci", "piselli", "fagioli"], formaggio: ["ricotta", "mozzarella"], uovo: ["uovo"], carne: ["tacchino", "pollo", "coniglio", "manzo"], pesce: ["salmone", "merluzzo", "platessa", "orata", "trota"] };
+  const EASY_PROT = { legumi: ["lenticchie", "ceci", "piselli", "fagioli"], formaggio: ["ricotta", "mozzarella"], uovo: ["uovo"], bianca: ["tacchino", "pollo", "coniglio"], rossa: ["manzo", "agnello", "maiale"], pesce: ["salmone", "merluzzo", "platessa", "orata", "trota"] };
   function weekProtein(d, m, ok) {
     const keys = weekDays(mondayOf(parseISO(d))), n = {}, gaps = [];
     keys.forEach(k => ["pranzo", "cena"].forEach(x => { const b = mealBase(k, x); if (!b || b.unknown) return; const g = b.groups || [(groupOf(b.ids) || {}).k].filter(Boolean); g.forEach(y => { n[y] = (n[y] || 0) + 1; }); if (!g.length && b.r && !b.logged) gaps.push([k, x]); }));
     let id = null;
     for (const [k, x] of gaps) {
-      const day = dayGroups(k), best = GROUPS.filter(g => EASY_PROT[g.k].some(y => ok.has(y)) && !day.includes(g.k)).sort((a, b) => (n[a.k] || 0) / a.max - (n[b.k] || 0) / b.max)[0];
+      const day = dayGroups(k), best = GROUPS.filter(g => EASY_PROT[g.k].some(y => ok.has(y)) && !day.some(y => fam(y) === fam(g.k)) && (fam(g.k) !== "carne" || (n.bianca || 0) + (n.rossa || 0) < Nutri.MEAT.max)).sort((a, b) => (n[a.k] || 0) / a.max - (n[b.k] || 0) / b.max)[0];
       const list = best ? EASY_PROT[best.k].filter(y => ok.has(y)) : [];
       if (best) n[best.k] = (n[best.k] || 0) + 1;
       if (k === d && x === m) { id = list[Math.round(parseISO(d) / DAY) % (list.length || 1)] || null; break; }
@@ -2107,9 +2107,10 @@
   const IRON_NOTE = "Il ferro è il più difficile per tutti: dopo i 6 mesi il fabbisogno è alto e quasi nessuno lo copre solo con le pappe. Per questo a ogni pasto c'è una fonte di ferro. Se avete dubbi parlatene con il pediatra: gli integratori li decide lui.";
   const VITD_NOTE = "La vitamina D non si copre con il cibo: per questo il pediatra prescrive le gocce, di solito per tutto il primo anno.";
   const EVAL_SRC = `<details class="group"><summary>📚 Come facciamo i conti</summary><div class="prose" style="padding:0 16px 14px">
-    <p>L'<b>OMS</b> chiede una dieta varia: carne, pesce o uova <b>ogni giorno</b>, frutta e verdura <b>ogni giorno</b>, legumi spesso, e almeno <b>5 gruppi di alimenti su 8</b> nella giornata, latte compreso. Non dà però un numero di volte a settimana per ogni cibo: le frequenze (carne 3-4, pesce 2-3, legumi 3-4, uovo 1-2, formaggi 1-2 su 14 pasti) vengono dalle <b>indicazioni italiane per i nidi</b>.</p>
+    <p>L'<b>OMS</b> chiede una dieta varia: carne, pesce o uova <b>ogni giorno</b>, frutta e verdura <b>ogni giorno</b>, legumi spesso, e almeno <b>5 gruppi di alimenti su 8</b> nella giornata, latte compreso. Non dà però un numero di volte a settimana per ogni cibo: le frequenze (carne 3-4, pesce 2-3, legumi 3-4, uovo 1-2, formaggi 1-2 su 14 pasti) vengono dalle <b>indicazioni italiane</b> per nidi e mense.</p>
+    <p><b>Carne bianca</b>: pollo, tacchino, coniglio, <b>2-3 volte</b>. <b>Carne rossa</b>: manzo, vitello, maiale, agnello (così la definisce l'OMS), <b>1-2 volte</b>. Sono i numeri delle tabelle regionali per la settimana intera (Piemonte e Veneto): valgono in generale, non solo per il primo anno. Nelle mense scolastiche venete la rossa c'è al massimo 2-3 volte al mese: per questo di solito tocca alle pappe di casa. Non va tolta: a quest'età il suo ferro è prezioso. I salumi sono carni lavorate e restano fuori.</p>
     <p>I nutrienti sono una <b>stima</b>: porzioni consigliate per l'età, tabelle di composizione USDA, latte secondo l'età e il tipo di allattamento che avete scelto, confrontati con i valori europei EFSA. Se mangia meno, va bene lo stesso: conta la varietà nella settimana, e la crescita la segue il pediatra.</p>
-    <p><a href="https://www.who.int/publications/i/item/9789240081864" target="_blank" rel="noopener">OMS, alimentazione complementare (2023)</a><br><a href="https://www.who.int/publications/i/item/9789240018389" target="_blank" rel="noopener">OMS/UNICEF, indicatori 0-23 mesi</a><br><a href="https://municipium-images-production-autopilot.s3.eu-south-1.amazonaws.com/s3/4470/allegati/servizi/educazione-e-formazione/alim-asilonidolattanti-6-12-mesi-2023-def.pdf" target="_blank" rel="noopener">Comune di Monza, menu nido 6-12 mesi</a><br><a href="https://www.ats-bg.it/system/files/pagina_standard/files/3051/13826/ATSBG-Consigli%20alimentari%20per%20il%20pasto%20a%20casa.pdf" target="_blank" rel="noopener">ATS Bergamo, il pasto a casa quando mangia al nido</a><br><a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA, valori di riferimento</a></p></div></details>`;
+    <p><a href="https://www.who.int/publications/i/item/9789240081864" target="_blank" rel="noopener">OMS, alimentazione complementare (2023)</a><br><a href="https://www.who.int/publications/i/item/9789240018389" target="_blank" rel="noopener">OMS/UNICEF, indicatori 0-23 mesi</a><br><a href="https://www.iarc.who.int/wp-content/uploads/2018/11/Monographs-QA_Vol114.pdf" target="_blank" rel="noopener">OMS/IARC, che cos'è la carne rossa</a><br><a href="https://sian.aulss9.veneto.it/Schema-di-menu-e-ricettario-per-la-ristorazione-scolastica" target="_blank" rel="noopener">AULSS 9 Veneto, frequenze per le mense scolastiche</a><br><a href="https://sian.aulss9.veneto.it/index.cfm?iddoc=3139&method=mys.apridoc" target="_blank" rel="noopener">AULSS 9 Veneto, frequenze su tutta la settimana</a><br><a href="https://www.regione.piemonte.it/web/sites/default/files/media/documenti/2024-07/proposte_operative_per_la_ristorazione_scolastica_in_piemonte_-_marzo_2024_2.pdf" target="_blank" rel="noopener">Regione Piemonte, ristorazione scolastica (2024)</a><br><a href="https://municipium-images-production-autopilot.s3.eu-south-1.amazonaws.com/s3/4470/allegati/servizi/educazione-e-formazione/alim-asilonidolattanti-6-12-mesi-2023-def.pdf" target="_blank" rel="noopener">Comune di Monza, menu nido 6-12 mesi</a><br><a href="https://www.ats-bg.it/system/files/pagina_standard/files/3051/13826/ATSBG-Consigli%20alimentari%20per%20il%20pasto%20a%20casa.pdf" target="_blank" rel="noopener">ATS Bergamo, il pasto a casa quando mangia al nido</a><br><a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA, valori di riferimento</a></p></div></details>`;
 
   function openDayEval(d) {
     const e = evalDay(d), meals = dayMeals(d), lv = dayLv(d, e) || ["", "Niente in programma", ""], nuts = Nutri.levels(e.nut, Nutri.need(dayOpts(d).age)), st = ["⚠️", "🟡", "✅"];
@@ -2320,7 +2321,7 @@
     let lastNew = ctx.last, n = 0, cooked = 0, empty = 0;
     const isMain = m => m !== "merenda", eaten = (ids, gs, k) => { ids.forEach(id => { cnt[id] = (cnt[id] || 0) + k; }); gs.forEach(g => { grp[g] = (grp[g] || 0) + k; }); };
     const mains = all.reduce((s, d) => s + ["pranzo", "cena"].filter(m => nidoAt(d, m) || wantMeals(d).includes(m)).length, 0) || 1;
-    const top = g => Math.max(1, Math.round(g.max * mains / 14)), low = g => Math.floor(g.min * mains / 14 + 0.01), ANIMAL = ["carne", "pesce", "uovo"];
+    const top = g => Math.max(1, Math.round(g.max * mains / 14)), low = g => Nutri.range(g, mains).min, meats = () => (grp.bianca || 0) + (grp.rossa || 0), ANIMAL = ["carne", "pesce", "uovo"];
     // quello che è già deciso: il nido in tutta la settimana e i pasti dei giorni passati
     all.forEach(d => MEAL_KEYS.forEach(m => { const b = d < (days[0] || "9") || nidoAt(d, m) ? mealBase(d, m) : null; if (b && !b.unknown) eaten(b.ids, isMain(m) ? b.groups || [(groupOf(b.ids) || {}).k].filter(Boolean) : [], 1); }));
     const count = (r, ids, k, m) => { used[r.id] = (used[r.id] || 0) + k; recent.push(r.id); const g = isMain(m) && groupOf(ids); eaten(ids, g ? [g.k] : [], k); };
@@ -2341,7 +2342,7 @@
           && !manualNew.some(x => x !== d && Math.abs(daysBetween(parseISO(x), parseISO(d))) < NEW_EVERY);
         const cats = m === "merenda" ? ["merenda"].concat(age0 >= 8 ? ["colazione"] : []) : ["pappa", "famiglia", "pezzi"];
         // gruppi (carne, pesce…) già presenti negli altri pasti della giornata e del giorno dopo, dove andrà la seconda dose
-        const here = isMain(m) ? dayGroups(d, m) : [], near = new Set(here.concat(isMain(m) ? dayGroups(nextDay(d)) : [])), rest = MEAL_KEYS.filter(x => x !== m).map(x => mealBase(d, x)).filter(Boolean).flatMap(x => x.ids);
+        const here = isMain(m) ? dayGroups(d, m) : [], near = new Set(here.concat(isMain(m) ? dayGroups(nextDay(d)) : [])), rest = MEAL_KEYS.filter(x => x !== m).map(x => mealBase(d, x)).filter(Boolean).flatMap(x => x.ids), nearF = new Set([...near].map(fam)), hereF = here.map(fam);
         const final = isMain(m) && !["pranzo", "cena"].some(x => x !== m && want.includes(x) && !slotOf(d, x));   // l'ultimo pasto da decidere in quel giorno
         let best = null;
         recipesForAge(age0).filter(r => cats.includes(r.cat)).forEach(r => {
@@ -2370,10 +2371,10 @@
           if (f.ids.some(id => Nutri.VITA.includes(id)) && !rest.some(id => Nutri.VITA.includes(id))) sc += 1.5;
           if (isMain(m)) {
             const g = groupOf(f.ids);
-            if (g) { const c = grp[g.k] || 0, room = top(g) - c - dn; sc += room >= 0 ? 4 : room * 3; if (c < low(g)) sc += 2; if (near.has(g.k)) sc -= here.includes(g.k) ? 7 : 4; }
+            if (g) { const c = grp[g.k] || 0, room = top(g) - c - dn; sc += room >= 0 ? 4 : room * 3; if (c < low(g)) sc += 2; if (nearF.has(fam(g.k))) sc -= hereF.includes(fam(g.k)) ? 7 : 4; if (fam(g.k) === "carne" && meats() + dn > top(Nutri.MEAT)) sc -= 6; }
             else if (age0 >= 7) sc -= 3;   // dai 7 mesi una pappa completa ha anche una fonte di proteine e ferro
             // carne, pesce o uovo ogni giorno (OMS)
-            if (age0 >= 7 && final && !here.some(k => ANIMAL.includes(k))) sc += g && ANIMAL.includes(g.k) ? 5 : -4;
+            if (age0 >= 7 && final && !hereF.some(k => ANIMAL.includes(k))) sc += g && ANIMAL.includes(fam(g.k)) ? 5 : -4;
           }
           if (!best || sc > best.sc) best = { r, f, sc };
         });
@@ -2459,6 +2460,11 @@
         return `<button class="nd-day" data-act="nido-edit" data-w="${i}" data-k="${k}"><b class="nd-d">${NIDO_D[k].slice(0, 3)}</b><span class="grow">${x.x ? `<span class="muted">Chiuso</span>` : (x.p || []).length ? x.p.map(dishHtml).join(" · ") : `<span class="muted">＋ Scrivi il pranzo</span>`}${(x.m || []).length ? `<small>🍎 ${x.m.map(dishHtml).join(" · ")}</small>` : ""}</span>${bad ? `<span aria-label="Da controllare">⚠️</span>` : n.ids.length ? `<span class="nd-g" aria-hidden="true">${n.groups.map(g => GROUPS.find(y => y.k === g).e).join("")}</span>` : ""}</button>`; }).join("")}
       ${draft ? `<button class="nd-del" data-act="nido-week-del" data-w="${i}">Togli questa settimana</button>` : ""}</details>`).join("");
   }
+  // Quante volte il nido dà carne bianca e rossa in tutto il menu
+  function meatLine(ws) {
+    const all = ws.flatMap(w => w.days.filter(x => !x.x && (x.p || []).length).map(x => nidoMeal(x.p, "pranzo"))), v = k => all.filter(n => n.groups.includes(k)).length, q = all.filter(n => n.tags.includes("carne?")).length;
+    return all.length ? `<p class="small muted" style="margin:0 0 10px">In ${plural(all.length, "pranzo", "pranzi")}: 🍗 carne bianca ${plural(v("bianca"), "volta", "volte")}, 🥩 carne rossa ${plural(v("rossa"), "volta", "volte")}${q ? ` (${q === 1 ? "in un caso" : "in " + q + " casi"} il tipo non è scritto)` : ""}. La proposta mette a casa quella che manca.</p>` : "";
+  }
   function viewNido() {
     const u = ui.nido || {}, ws = nidoWeeks(), c = nido.cfg || {}, ro = isRO();
     if (u.busy) return `<div class="card center"><div class="big-emoji" style="margin:0 auto 10px">🔎</div><h3>Leggo il menu del nido…</h3><div class="nd-bar"><i id="ndBar" style="width:${Math.round(u.pct * 100)}%"></i></div><p class="small muted" id="ndMsg">${esc(u.msg)}</p>
@@ -2504,7 +2510,7 @@
         ${may.length ? `<p class="small" style="margin:8px 0 6px">Fra le verdure e la frutta di stagione, un giorno qualsiasi:</p><div>${may.map(id => `<span class="tag">${esc(foodName(id).replace(/\s*\(.*\)/, ""))}</span>`).join("")}</div>` : ""}
         <p class="small muted" style="margin:8px 0 0">La proposta della settimana li mette per primi fra i cibi nuovi. Gli allergeni si introducono dal <a href="#/allergeni">percorso allergeni</a>.</p></div>` : ""}
       <div class="section-title"><h2>Il menu</h2><span class="small muted">tocca un giorno per correggerlo</span></div>
-      ${nidoGrid(ws, false)}
+      ${meatLine(ws)}${nidoGrid(ws, false)}
       <div class="card"><div class="card-kicker">🏠 Giorni a casa</div>
         ${offs.map(([a, b]) => `<div class="shop-row"><span class="grow">${a === b ? when(a) : when(a) + " – " + when(b)}</span><button class="shop-del" data-act="nido-off-del" data-d="${a}" aria-label="Togli">✕</button></div>`).join("")}
         <p class="small muted" style="margin:0 0 8px">Chiusure, vacanze, malattia: in quei giorni l'app propone anche il pranzo. Le feste nazionali ci sono già${nextOff.length ? " (" + nextOff.map(d => festa(d) + ", " + fmt(parseISO(d), { day: "numeric", month: "short" })).join("; ") + ")" : ""}.</p>
@@ -2534,6 +2540,7 @@
       ${al.reac.length ? `<div class="note danger">⛔ <b>${esc(cap(al.reac.join(", ")))}</b>: ha avuto una reazione. Avvisate il nido.</div>` : ""}
       ${al.news.length ? `<div class="note small">🥄 Mai provat${al.news.length === 1 ? "o" : "i"} a casa: <b>${esc(al.news.map(v => v.n.replace(/\s*\(.*\)/, "")).join(", ").toLowerCase())}</b>. Meglio il primo assaggio a casa: chiedi al nido un'alternativa.</div>` : ""}
       ${(ageAt(d) || { m: 9 }).m < 24 && n.dishes.some(x => /\bcrud/i.test(x.t)) ? `<div class="note small">🥕 <b>Verdura cruda e dura</b> (carote, finocchio): può soffocare. Chiedete che la sua sia cotta e morbida.</div>` : ""}
+      ${n.tags.includes("carne?") ? `<div class="note small">🥩 Il menu non dice <b>che carne è</b>: la conto come rossa. Se al nido ti dicono che è bianca, scrivi per esempio «pollo» in «Correggi il menu».</div>` : ""}
       ${n.unknown ? `<div class="note small">Per questo giorno non c'è ancora il menu.</div>` : `<div class="ev-meal">${n.dishes.map(v => `<span>• ${esc(v.t)}</span>`).join("")}${m === "pranzo" ? `<div>${partChips(n)}</div>` : ""}</div>`}
       <div class="card" style="padding:0;overflow:hidden">
         ${past && !n.unknown ? (log ? row("log-edit", "✅", "Già segnato nel diario", "Tocca per modificarlo", ` data-id="${esc(log.id)}"`) : row("nido-eat", "✅", "Segna nel diario", "Con i cibi già compilati: correggi in base a quello che ti dicono al nido")) : ""}

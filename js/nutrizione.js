@@ -57,19 +57,27 @@ window.Nutri = (() => {
 
   /* --- Gruppi e frequenze: volte a settimana su 14 pasti principali, nido compreso --- */
   const GROUPS = [
-    { k: "carne", e: "🍗", n: "carne", min: 3, max: 4, ids: ["tacchino", "pollo", "coniglio", "manzo", "maiale", "agnello"] },
+    { k: "bianca", e: "🍗", n: "carne bianca", min: 2, max: 3, ids: ["tacchino", "pollo", "coniglio"] },
+    { k: "rossa", e: "🥩", n: "carne rossa", min: 1, max: 2, ids: ["manzo", "maiale", "agnello"] },
     { k: "pesce", e: "🐟", n: "pesce", min: 2, max: 3, ids: ["merluzzo", "platessa", "orata", "salmone", "trota", "crostacei", "molluschi"] },
     { k: "legumi", e: "🫘", n: "legumi", min: 3, max: 4, ids: ["lenticchie", "ceci", "fagioli", "tofu", "piselli"] },
     { k: "uovo", e: "🥚", n: "uovo", min: 1, max: 2, ids: ["uovo"] },
     { k: "formaggio", e: "🧀", n: "formaggi", min: 1, max: 2, ids: ["ricotta", "mozzarella"] }
   ];
+  // Bianca: pollame e coniglio. Rossa: tutti i mammiferi da macello, vitello e maiale compresi (definizione OMS/IARC). Insieme 3-4 volte.
+  const MEAT = { min: 3, max: 4 }, fam = k => (k === "bianca" || k === "rossa" ? "carne" : k);
+  // Volte ideali su un certo numero di pasti; la carne rossa resta anche nelle settimane con qualche pasto in meno, per il ferro
+  function range(g, mains) {
+    const f = mains / 14;
+    return { min: g.k === "rossa" ? Math.round(g.min * f) : Math.max(g.min < 2 ? 0 : 1, Math.floor(g.min * f + 0.01)), max: Math.max(1, Math.ceil(g.max * f - 0.01)) };
+  }
   const groupOf = ids => GROUPS.find(g => g.ids.some(id => ids.includes(id))) || null;
   // Volte a settimana, al massimo, per i cibi che hanno un motivo per non essere proposti di più
   const LIMIT = { manzo: 2, agnello: 1, maiale: 1, salmone: 2, crostacei: 1, molluschi: 1, uovo: 2, tofu: 2, ricotta: 2, mozzarella: 2, spinaci: 2, bietola: 2, riso: 4, patata: 3, arachidi: 3, "frutta-guscio": 3, sesamo: 3, burro: 2 };
   // Quante volte proporre un cibo: [quanto spesso, perché]
   const FREQ = {
-    carne: ["2-3 volte a settimana", "La carne in tutto va bene 3-4 volte a settimana: alterna quella bianca e quella rossa."],
-    rossa: ["1-2 volte a settimana", "È la carne più ricca di ferro. In tutto la carne va bene 3-4 volte a settimana."],
+    bianca: ["2-3 volte a settimana", "È carne bianca, come pollo, tacchino e coniglio: è quella da preferire. In tutto la carne va bene 3-4 volte a settimana."],
+    rossa: ["1-2 volte a settimana", "È carne rossa, come manzo, vitello, maiale e agnello: la più ricca di ferro, ma da non superare. In tutto la carne va bene 3-4 volte a settimana."],
     pesce: ["2-3 volte a settimana", "Conta tutto il pesce insieme. Almeno una volta scegline uno grasso (salmone, trota, alici): dà gli omega 3."],
     grasso: ["1-2 volte a settimana", "Pesce grasso, ricco di omega 3. In tutto il pesce va bene 2-3 volte a settimana."],
     mare: ["Al massimo 1 volta a settimana", "Ben cotto e tritato fine. Le altre volte meglio il pesce."],
@@ -89,7 +97,7 @@ window.Nutri = (() => {
     riso: ["3-4 volte a settimana, non tutti i giorni", "Può contenere tracce di arsenico: si alterna con altri cereali."],
     guscio: ["1-3 volte a settimana, un cucchiaino", "Dopo i primi assaggi va dato con regolarità: aiuta a mantenere la tolleranza. Solo in crema, ben diluita."]
   };
-  const KIND = { manzo: "rossa", agnello: "rossa", maiale: "rossa", salmone: "grasso", trota: "grasso", crostacei: "mare", molluschi: "mare", parmigiano: "parmigiano", yogurt: "yogurt", burro: "burro", spinaci: "foglia", bietola: "foglia", carota: "arancio", zucca: "arancio", "patata-dolce": "arancio", patata: "patata", piselli: "piselli", riso: "riso", arachidi: "guscio", "frutta-guscio": "guscio", sesamo: "guscio" };
+  const KIND = { salmone: "grasso", trota: "grasso", crostacei: "mare", molluschi: "mare", parmigiano: "parmigiano", yogurt: "yogurt", burro: "burro", spinaci: "foglia", bietola: "foglia", carota: "arancio", zucca: "arancio", "patata-dolce": "arancio", patata: "patata", piselli: "piselli", riso: "riso", arachidi: "guscio", "frutta-guscio": "guscio", sesamo: "guscio" };
   const catOf = id => (window.FOODS.find(f => f.id === id) || {}).cat;
   function freq(id) {
     const g = groupOf([id]), c = catOf(id);
@@ -98,7 +106,7 @@ window.Nutri = (() => {
 
   /* --- Che cosa c'è in un pasto --- */
   const STARCH = ["patata", "patata-dolce"], VITA = ["carota", "zucca", "patata-dolce", "spinaci", "bietola", "peperone", "melone", "mango", "albicocca", "cachi"];
-  const LEAF = ["spinaci", "bietola"], FATTY = ["salmone", "trota"], RED = ["manzo", "agnello", "maiale"], NUTTY = ["arachidi", "frutta-guscio", "sesamo"];
+  const LEAF = ["spinaci", "bietola"], FATTY = ["salmone", "trota"], NUTTY = ["arachidi", "frutta-guscio", "sesamo"];
   const VITC = Object.keys(FOOD).filter(id => FOOD[id][7] >= 12);
   const isCereal = id => catOf(id) === "cereali", isFruit = id => catOf(id) === "frutta" && id !== "avocado", isVeg = id => catOf(id) === "verdura" && !STARCH.includes(id);
   // Parti di un pasto completo. meal = { ids, oil }
@@ -116,7 +124,7 @@ window.Nutri = (() => {
     const add = (list, tot, min) => list.forEach(id => { out[id] = (out[id] || 0) + Math.max(min || 0, tot / list.length); });
     const cer = x.filter(isCereal), pot = x.filter(id => STARCH.includes(id)), veg = x.filter(id => isVeg(id) && id !== "piselli"), fru = x.filter(isFruit);
     add(cer, meal.snack ? 15 : pot.length ? 20 : 25); add(pot, cer.length ? 30 : 80); add(veg, 50, 20); add(fru, 80, 25);
-    const FULL = { carne: 30, pesce: 30, uovo: 25 }, ONE = { piselli: 35, tofu: 30, lenticchie: 12, ceci: 12, fagioli: 12, ricotta: 30, mozzarella: 20 };
+    const FULL = { bianca: 30, rossa: 30, pesce: 30, uovo: 25 }, ONE = { piselli: 35, tofu: 30, lenticchie: 12, ceci: 12, fagioli: 12, ricotta: 30, mozzarella: 20 };
     let first = true;
     GROUPS.forEach(g => { const ids = x.filter(id => g.ids.includes(id)); if (!ids.length) return; ids.forEach(id => { out[id] = (FULL[g.k] || ONE[id] || 20) / ids.length * (first ? 1 : 0.5); }); first = false; });
     if (x.includes("parmigiano")) out.parmigiano = first && !x.includes("yogurt") ? 10 : 5;
@@ -143,7 +151,7 @@ window.Nutri = (() => {
     if (feed !== "seno" || has(id => catOf(id) === "latticini" && id !== "burro")) s.add("latticini");
     if (has(id => isCereal(id) || id === "patata")) s.add("cereali");
     if (has(id => g("legumi").includes(id) || NUTTY.includes(id))) s.add("legumi");
-    if (has(id => g("carne").includes(id) || g("pesce").includes(id))) s.add("carne");
+    if (has(id => g("bianca").includes(id) || g("rossa").includes(id) || g("pesce").includes(id))) s.add("carne");
     if (ids.includes("uovo")) s.add("uova");
     if (has(id => VITA.includes(id))) s.add("vitA");
     if (has(id => (isVeg(id) || catOf(id) === "frutta") && !VITA.includes(id) && id !== "piselli")) s.add("altre");
@@ -161,7 +169,7 @@ window.Nutri = (() => {
     if (!early) {
       const left = WHO.filter(([k]) => !who.has(k) && k !== "seno").map(([, n]) => n);
       chk("varieta", "🌈", "Varietà", who.size >= 5 ? 2 : who.size === 4 ? 1 : 0, who.size + " gruppi di alimenti su 8 (l'OMS ne consiglia almeno 5)" + (who.size < 5 ? ": manca per esempio " + left.slice(0, 2).join(" o ") : ""));
-      const an = ps.some(p => p.group && ["carne", "pesce", "uovo"].includes(p.group.k)) || who.has("carne") || who.has("uova");
+      const an = ps.some(p => p.group && ["carne", "pesce", "uovo"].includes(fam(p.group.k))) || who.has("carne") || who.has("uova");
       chk("animali", "🍗", "Carne, pesce o uovo", an ? 2 : who.has("legumi") ? 1 : 0, an ? "Ci sono: l'OMS li consiglia ogni giorno" : who.has("legumi") ? "Oggi no, ma ci sono i legumi: domani carne, pesce o uovo" : "Mancano: l'OMS li consiglia ogni giorno");
     }
     const c = list(p => p.cereali), v = list(p => p.verdura), p0 = list(p => p.proteine), f0 = list(p => p.grassi);
@@ -171,8 +179,8 @@ window.Nutri = (() => {
     const fr = meals.filter(x => x.ids.some(isFruit)).length;
     chk("frutta", "🍎", "Frutta", fr ? 2 : 0, fr ? (fr === 1 ? "1 volta" : fr + " volte") : "Manca: basta mezza mela o pera, grattugiata o cotta");
     chk("grassi", "🫒", "Olio a crudo", f0 ? 1 : 2, f0 ? "Aggiungi un cucchiaino d'olio extravergine a " + f0 : "C'è");
-    const g = ps.map(p => p.group && p.group.k).filter(Boolean), dup = g.find((k, i) => g.indexOf(k) !== i);
-    if (dup) chk("alterna", "🔁", "Alternanza", 1, GROUPS.find(x => x.k === dup).n[0].toUpperCase() + GROUPS.find(x => x.k === dup).n.slice(1) + " due volte nello stesso giorno: meglio alternare");
+    const g = ps.map(p => p.group && fam(p.group.k)).filter(Boolean), dup = g.find((k, i) => g.indexOf(k) !== i), dn = dup && (dup === "carne" ? dup : GROUPS.find(x => x.k === dup).n);
+    if (dup) chk("alterna", "🔁", "Alternanza", 1, dn[0].toUpperCase() + dn.slice(1) + " due volte nello stesso giorno: meglio alternare");
     if (meals.filter(x => x.ids.some(id => LEAF.includes(id))).length > 1) chk("foglia", "🥬", "Spinaci e bietola", 1, "Due volte nello stesso giorno: per i nitrati meglio una sola");
     const tags = new Set(meals.flatMap(x => x.tags || []));
     if (tags.has("dolce")) chk("dolce", "🍪", "Zuccheri", 1, "C'è un dolce o qualcosa di zuccherato: fino a 2 anni meglio di no, chiedi un'alternativa");
@@ -195,33 +203,33 @@ window.Nutri = (() => {
     const mains = days.flatMap(x => x.meals.filter(y => !y.snack)), n = {}, per = {}, wantMains = o.mains || mains.length;
     mains.forEach(x => { (x.groups || [parts(x).group && parts(x).group.k]).filter(Boolean).forEach(k => { n[k] = (n[k] || 0) + 1; }); });
     days.forEach(x => x.meals.forEach(y => [...new Set(y.ids)].forEach(id => { per[id] = (per[id] || 0) + 1; })));
-    const f = mains.length / 14, scale = v => Math.round(v * f);
-    const groups = GROUPS.map(g => { const min = Math.max(g.k === "uovo" || g.k === "formaggio" ? 0 : 1, Math.floor(g.min * f + 0.01)), max = Math.max(1, Math.ceil(g.max * f - 0.01)), v = n[g.k] || 0; return { k: g.k, e: g.e, n: g.n, v, min, max, ok: v < min ? -1 : v > max ? 1 : 0 }; });
+    const groups = GROUPS.map(g => { const { min, max } = range(g, mains.length), v = n[g.k] || 0; return { k: g.k, e: g.e, n: g.n, v, min, max, ok: v < min ? -1 : v > max ? 1 : 0 }; });
     const evals = days.map(x => Object.assign({ d: x.d }, day(x.meals, o.of(x.d)))), full = evals.filter(e => !e.miss.length && !e.empty);
     const mean = (full.length ? full : evals).reduce((s, e) => sum(s, e.nut), zero()).map(v => v / ((full.length ? full : evals).length || 1)), nd = need(o.age);
     const nuts = levels(mean, nd);
     const kinds = f0 => Object.keys(per).filter(f0), cnt = ids => ids.reduce((s, id) => s + (per[id] || 0), 0);
     const over = Object.keys(LIMIT).filter(id => (per[id] || 0) > LIMIT[id]);
     const animal = evals.filter(e => { const c = e.checks.find(x => x.k === "animali"); return !c || c.ok === 2; }).length;
-    const tips = [], tip = (e, t) => tips.push({ e, t });
-    groups.forEach(g => { if (g.ok < 0) tip(g.e, `${g.n[0].toUpperCase() + g.n.slice(1)}: ${g.v || "nessuna"} ${g.v === 1 || !g.v ? "volta" : "volte"}, meglio ${g.min === g.max ? g.min : g.min + "-" + g.max}.`); else if (g.ok > 0) tip(g.e, `${g.n[0].toUpperCase() + g.n.slice(1)}: ${g.v} volte, meglio non più di ${g.max}.`); });
+    const tips = [], tip = (e, t) => tips.push({ e, t }), meat = Object.assign({ v: (n.bianca || 0) + (n.rossa || 0) }, range(MEAT, mains.length)), more = { "rossa-1": ": è la più ricca di ferro", "rossa1": ": alterna con pollo, tacchino o coniglio" };
+    groups.forEach(g => { if (g.ok < 0) tip(g.e, `${g.n[0].toUpperCase() + g.n.slice(1)}: ${g.v || "nessuna"} ${g.v === 1 || !g.v ? "volta" : "volte"}, meglio ${g.min === g.max ? g.min : g.min + "-" + g.max}${more[g.k + g.ok] || ""}.`); else if (g.ok > 0) tip(g.e, `${g.n[0].toUpperCase() + g.n.slice(1)}: ${g.v} volte, meglio non più di ${g.max}${more[g.k + g.ok] || ""}.`); });
+    if (meat.v > meat.max && !groups.some(g => g.ok > 0 && fam(g.k) === "carne")) tip("🍗", `Carne ${meat.v} volte fra bianca e rossa: in tutto meglio non più di ${meat.max}.`);
     if (mains.length >= 8) {
       if (o.age >= 7 && animal < days.length) tip("🍗", `Carne, pesce o uovo in ${animal} giorni su ${days.length}: l'OMS li consiglia tutti i giorni.`);
       if (n.pesce && !cnt(FATTY)) tip("🐟", "Fra i pesci metti una volta salmone, trota o alici: danno gli omega 3 (DHA).");
-      if (cnt(RED) > 2) tip("🥩", "Carne rossa più di 2 volte: alterna con pollo, tacchino o coniglio.");
       const vg = kinds(isVeg).length, fr = kinds(isFruit).length, ce = kinds(id => isCereal(id) || STARCH.includes(id)).length;
       if (vg < 5) tip("🥦", `Verdure diverse: ${vg}. Prova ad arrivare a 5-6 in una settimana.`);
       if (fr < 3) tip("🍎", `Frutta diversa: ${fr}. Prova ad alternarne almeno 3.`);
       if (ce < 3) tip("🌾", `Cereali diversi: ${ce}. Alterna riso, pastina, mais, avena, orzo, farro.`);
-      over.filter(id => !groupOf([id]) || ["manzo", "maiale", "agnello"].includes(id)).filter(id => !RED.includes(id)).forEach(id => tip("🔁", `${(window.FOODS.find(x => x.id === id) || {}).n}: ${per[id]} volte. ${FREQ[KIND[id]] ? FREQ[KIND[id]][0] : "Alterna"}.`));
+      over.filter(id => !groupOf([id])).forEach(id => tip("🔁", `${(window.FOODS.find(x => x.id === id) || {}).n}: ${per[id]} volte. ${FREQ[KIND[id]] ? FREQ[KIND[id]][0] : "Alterna"}.`));
     }
-    const out = groups.filter(g => g.ok).length, low = nuts.filter(x => x.k !== "ferro" && x.lv === 0).length, badDays = evals.filter(e => e.level === "manca").length;
-    return { groups, evals, nuts, tips, per, animal, mains: mains.length, full: full.length, over, level: mains.length < 4 ? "poca" : !out && !badDays && !low && animal >= days.length - 1 ? "ottima" : out <= 2 && badDays <= 1 && low <= 1 ? "buona" : "migliorare" };
+    const out = groups.filter(g => g.ok).length + (meat.v > meat.max && !groups.some(g => g.ok > 0 && fam(g.k) === "carne") ? 1 : 0), low = nuts.filter(x => x.k !== "ferro" && x.lv === 0).length, badDays = evals.filter(e => e.level === "manca").length;
+    return { groups, meat, evals, nuts, tips, per, animal, mains: mains.length, full: full.length, over, level: mains.length < 4 ? "poca" : !out && !badDays && !low && animal >= days.length - 1 ? "ottima" : out <= 2 && badDays <= 1 && low <= 1 ? "buona" : "migliorare" };
   }
   // Voto interno per scegliere fra più proposte: più basso è, meglio è
   function penalty(w) {
     let s = 0;
     w.groups.forEach(g => { s += g.ok < 0 ? 7 * (g.min - g.v) : g.ok > 0 ? 7 * (g.v - g.max) : 0; });
+    s += 7 * Math.max(0, w.meat.v - w.meat.max);
     w.evals.forEach(e => { e.checks.forEach(c => { s += c.ok === 2 ? 0 : (c.ok ? 1.5 : 3) * ({ animali: 1.6, alterna: 1.6, varieta: 1.3, foglia: 1.3 }[c.k] || 1); }); });
     s += w.over.reduce((a, id) => a + 3 * (w.per[id] - LIMIT[id]), 0) + w.tips.length;
     w.nuts.forEach(x => { s += Math.max(0, 1 - x.r) * (x.k === "ferro" ? 14 : 6); });
@@ -243,5 +251,5 @@ window.Nutri = (() => {
   };
   const serve = (k, id) => (typeof SERVE[k] === "string" ? SERVE[k] : SERVE[k][id] || SERVE[k].x);
 
-  return { FOOD, NUT, NUTS, levels, GROUPS, LIMIT, WHO, SEASON, VITA, VITC, LEAF, FATTY, RED, need, freq, groupOf, parts, grams, day, week, penalty, serve, milkMl, isFruit, isVeg, isCereal, STARCH };
+  return { FOOD, NUT, NUTS, levels, GROUPS, LIMIT, WHO, SEASON, VITA, VITC, LEAF, FATTY, MEAT, fam, range, need, freq, groupOf, parts, grams, day, week, penalty, serve, milkMl, isFruit, isVeg, isCereal, STARCH };
 })();
