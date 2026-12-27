@@ -1,6 +1,7 @@
 /* Service worker: rende l'app disponibile anche offline.
    Quando modifichi l'app, aumenta CACHE per far scaricare la nuova versione. */
-const CACHE = "piccoli-passi-v35";
+const CACHE = "piccoli-passi-v36";
+const OCR = "piccoli-passi-ocr-1";   // lettura delle foto del menu (cartella ocr/, circa 6 MB): si scarica al primo uso e resta fra una versione e l'altra
 const ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +16,8 @@ const ASSETS = [
   "./js/data-dosi.js",
   "./js/data-guide.js",
   "./js/quantita.js",
+  "./js/nutrizione.js",
+  "./js/nido.js",
   "./js/pdf.js",
   "./js/data-activities.js",
   "./js/data-health.js",
@@ -39,7 +42,7 @@ self.addEventListener("install", event => {
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== OCR).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -48,6 +51,10 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.includes("/ocr/")) {
+    event.respondWith(caches.open(OCR).then(cache => cache.match(req).then(hit => hit || fetch(req).then(res => { if (res && res.ok) cache.put(req, res.clone()); return res; }))));
+    return;
+  }
   const network = fetch(req).then(res => {
     if (res && res.ok) {
       const copy = res.clone();

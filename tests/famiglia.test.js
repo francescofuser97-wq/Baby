@@ -69,10 +69,13 @@ const until = async (f, ms) => { const t = Date.now(); let v; while (Date.now() 
   const tools = async () => {
     const A = await page({ route: "strumenti/lista-casa", data: { sync: cfg(s.url, "G") } });
     await A.locator("[data-act=check-toggle]").first().click(); await A.go("strumenti/dentini"); await A.tap("[data-act=tooth][data-id=id1]"); await A.save();
+    await A.go("nido"); await A.tap("[data-act=nido-hand]"); await A.tap("[data-act=nido-edit][data-k='0']"); await A.fillF("p", "Pasta e ceci\nCarote"); await A.save(); await A.tap("[data-act=nido-save]");
     await until(async () => Object.keys((await A.ls("sync")).meta || {}).some(k => /teeth/.test(k)));
     const B = await page({ kid: false }); await B.evaluate(c => localStorage.setItem("pp.sync", JSON.stringify(c)), cfg(s.url, "G")); await B.reload();
     await until(async () => (await B.ls("k.teeth") || {}).id1);
     T.is("dentini e liste arrivano all'altro telefono", [!!(await B.ls("k.teeth")).id1.d, !!(await B.ls("checks"))["casa.prese"]], [true, true]);
+    await until(async () => ((await B.ls("k.nido")) || {}).w1);
+    T.is("anche il menu del nido", [(await B.ls("k.nido")).w1.days[0].p, (await B.ls("k.nido")).cfg.on], [["Pasta e ceci", "Carote"], 1]);
     await B.go("strumenti/lista-casa"); await B.locator("[data-act=check-toggle]").first().click();
     await until(async () => { await wake(A); return !(await A.ls("checks"))["casa.prese"]; });
     T.is("la spunta tolta torna indietro", (await A.ls("checks"))["casa.prese"], null);

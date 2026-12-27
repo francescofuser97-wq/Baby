@@ -43,6 +43,18 @@ Il codice del servizio è in `sync/piccoli-passi-sync.gs` (Google Apps Script). 
 
 Pubblicazione: su [script.google.com](https://script.google.com) nuovo progetto → incolla il codice → **Esegui il deployment → Nuovo deployment → App web**, «Esegui come: Me», «Chi ha accesso: Chiunque» → autorizza Drive e richieste esterne → copia l'URL che finisce con `/exec`. Per aggiornarlo: **Gestisci deployment → ✏️ → Nuova versione** (l'URL non cambia).
 
+### Menu del nido e valutazione nutrizionale
+
+La foto del menu viene letta **sul telefono**: non è inviata a nessuno e non viene salvata. Resta solo il testo dei piatti, corretto dal genitore, che si sincronizza cifrato come il resto.
+
+La proposta della settimana prepara fino a 200 menu diversi per i pasti di casa, li valuta insieme a quelli del nido e tiene il più equilibrato. I riferimenti usati:
+
+- varietà e cibi da dare ogni giorno: linee guida OMS sull'alimentazione complementare 6-23 mesi (2023) e indicatore OMS/UNICEF dei gruppi di alimenti (almeno 5 su 8). L'OMS non fissa quante volte a settimana dare un cibo: le frequenze e le porzioni vengono da indicazioni italiane (ATS e menu comunali per i nidi);
+- valori dei cibi: USDA FoodData Central, SR Legacy (pubblico dominio);
+- fabbisogni: valori di riferimento EFSA per età.
+
+Sono stime per orientarsi, non misure: non sostituiscono il pediatra.
+
 ### Privacy e cifratura
 
 - Ogni famiglia ha uno spazio identificato da un codice segreto (inviti `PP2-…`). Il telefono ricava dal codice tre chiavi: l'identificativo dello spazio, una chiave **AES-GCM** per cifrare i dati e una chiave **HMAC** per rendere irriconoscibili i nomi dei dati.
@@ -74,6 +86,9 @@ Installazione sul telefono:
 | `js/data-months.js` | guida mese per mese |
 | `js/data-strumenti.js` | «Può mangiarlo?», sonno per età, dentini, liste pronte, scadenze e aiuti (questi ultimi da ricontrollare ogni anno) |
 | `js/data-dosi.js`, `js/quantita.js` | dosi delle ricette e somma degli ingredienti per la spesa |
+| `js/nutrizione.js` | valutazione di pasto, giornata e settimana: valori dei cibi, porzioni, frequenze, fabbisogni |
+| `js/nido.js` | menu del nido: lettura della foto, ricostruzione della tabella, dal nome del piatto ai cibi |
+| `ocr/` | Tesseract.js con l'italiano (licenza Apache 2.0, `ocr/LICENZA.txt`): si scarica solo quando si legge la prima foto, circa 6 MB |
 | `js/pdf.js` | creazione dei PDF, senza librerie esterne |
 | `js/data-asl.js` | azienda sanitaria per provincia e comune |
 | `js/data-growth.js` | standard di crescita OMS 0-24 mesi (non modificare) |

@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "6.0.0";
+  const VERSION = "6.1.0";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -17,7 +17,7 @@
     del(k) { try { localStorage.removeItem("pp." + k); } catch (e) { /* ignore */ } }
   };
   // Dati di ogni figlio (salvati come "k.<id>.<chiave>") e dati in comune per la famiglia
-  const KID_KEYS = ["foods", "ready", "done", "growth", "health", "appts", "questions", "diary", "plan", "ms", "rem", "remDone", "teeth"];
+  const KID_KEYS = ["foods", "ready", "done", "growth", "health", "appts", "questions", "diary", "plan", "ms", "rem", "remDone", "teeth", "nido"];
   const SHARED_KEYS = ["favs", "myEvents", "contacts", "evKm", "theme", "videos", "home", "shop", "checks"];
   let kids = raw.get("kids", null);
   let activeKid = raw.get("activeKid", null);
@@ -55,12 +55,12 @@
     }
   };
   let searchIndex = null;   // indice della ricerca, creato al primo uso
-  let settings, foods, ready, done, growth, health, appts, questions, diary, plan, ms, rem, remDone, teeth;
+  let settings, foods, ready, done, growth, health, appts, questions, diary, plan, ms, rem, remDone, teeth, nido;
   function loadKid() {
     settings = S.get("settings", null);
     foods = S.get("foods", {}); ready = S.get("ready", {}); done = S.get("done", {});
     growth = S.get("growth", []); health = S.get("health", {}); appts = S.get("appts", []); questions = S.get("questions", []);
-    diary = S.get("diary", []); plan = S.get("plan", {}); ms = S.get("ms", {}); rem = S.get("rem", []); remDone = S.get("remDone", {}); teeth = S.get("teeth", {});
+    diary = S.get("diary", []); plan = S.get("plan", {}); ms = S.get("ms", {}); rem = S.get("rem", []); remDone = S.get("remDone", {}); teeth = S.get("teeth", {}); nido = S.get("nido", {});
   }
   loadKid();
   let favs = S.get("favs", {});
@@ -76,7 +76,7 @@
     favs = S.get("favs", {}); myEvents = S.get("myEvents", []); videos = S.get("videos", {}); contacts = S.get("contacts", {}); home = S.get("home", null); shop = S.get("shop", []); checks = S.get("checks", {});
   }
   function switchKid(id) {
-    activeKid = id; raw.set("activeKid", id); loadKid(); searchIndex = null; ui.wStart = ui.dSel = ui.dMon = ui.rDose = null;
+    activeKid = id; raw.set("activeKid", id); loadKid(); searchIndex = null; ui.wStart = ui.dSel = ui.dMon = ui.rDose = ui.nido = null;
   }
   const kidAge = k => { const keep = settings; settings = k; const a = age(); settings = keep; return a; };
   const ui = { apptScope: "kid", rAge: "ora", rCat: "tutte", rSeason: false, rFav: false, rQ: "", aArea: "tutte", aAll: false, playTab: "giochi", evTab: "prossimi", fQ: "", openCats: {}, healthTab: "agenda", gMetric: "weight" };
@@ -212,13 +212,13 @@
 
   /* ---------------- Router ---------------- */
   const TOOL_TITLES = { dentini: "Dentini", rumore: "Suoni", liste: "Liste", aiuti: "Aiuti", pediatra: "Pediatra", scheda: "Scheda" };
-  const TITLES = { posso: "Pappa", strumenti: "Scopri", cerca: "Cerca", oggi: "Piccoli Passi", ricette: "Pappa", ricetta: "Ricetta", guida: "Pappa", sezione: "Guida", diario: "Diario", cibi: "Pappa", settimana: "Pappa", spesa: "Pappa", giochi: "Scopri", attivita: "Gioco", eventi: "Scopri", impostazioni: "Impostazioni", allergeni: "Pappa", salute: "Salute", emergenze: "Emergenze", mese: "Scopri" };
+  const TITLES = { posso: "Pappa", strumenti: "Scopri", cerca: "Cerca", oggi: "Piccoli Passi", ricette: "Pappa", ricetta: "Ricetta", guida: "Pappa", sezione: "Guida", diario: "Diario", cibi: "Pappa", settimana: "Pappa", nido: "Pappa", spesa: "Pappa", giochi: "Scopri", attivita: "Gioco", eventi: "Scopri", impostazioni: "Impostazioni", allergeni: "Pappa", salute: "Salute", emergenze: "Emergenze", mese: "Scopri" };
   const parentOf = r => (r.view === "strumenti" && r.id ? (/^lista-/.test(r.id) ? "#/strumenti/liste" : "#/strumenti") : PARENT[r.view]);
   const PARENT = { cerca: "#/oggi", ricetta: "#/ricette", sezione: "#/guida", attivita: "#/giochi", impostazioni: "#/oggi", emergenze: "#/salute" };
   // Cinque sezioni: Oggi, Diario, Pappa (ricette, guida, cibi, allergeni), Salute, Scopri (giochi, mese per mese, eventi)
-  const TAB_OF = { posso: "pappa", strumenti: "scopri", cerca: "oggi", ricette: "pappa", ricetta: "pappa", guida: "pappa", sezione: "pappa", cibi: "pappa", allergeni: "pappa", settimana: "pappa", spesa: "pappa", giochi: "scopri", attivita: "scopri", mese: "scopri", eventi: "scopri", emergenze: "salute" };
+  const TAB_OF = { posso: "pappa", strumenti: "scopri", cerca: "oggi", ricette: "pappa", ricetta: "pappa", guida: "pappa", sezione: "pappa", cibi: "pappa", allergeni: "pappa", settimana: "pappa", nido: "pappa", spesa: "pappa", giochi: "scopri", attivita: "scopri", mese: "scopri", eventi: "scopri", emergenze: "salute" };
   const HUBS = {
-    pappa: [["ricette", "🥣 Ricette"], ["settimana", "🗓️ Settimana"], ["spesa", "🛒 Spesa"], ["posso", "🤔 Può mangiarlo?"], ["guida", "📖 Guida"], ["cibi", "📒 Cibi provati"], ["allergeni", "⚠️ Allergeni"]],
+    pappa: [["ricette", "🥣 Ricette"], ["settimana", "🗓️ Settimana"], ["nido", "🏫 Nido"], ["spesa", "🛒 Spesa"], ["posso", "🤔 Può mangiarlo?"], ["guida", "📖 Guida"], ["cibi", "📒 Cibi provati"], ["allergeni", "⚠️ Allergeni"]],
     scopri: [["giochi", "🧸 Giochi"], ["mese", "📆 Mese per mese"], ["eventi", "📍 Eventi"], ["strumenti", "🧰 Strumenti"]]
   };
   const hubNav = view => {
@@ -246,6 +246,7 @@
       case "diario": return viewDiary();
       case "cibi": return viewFoods();
       case "settimana": return viewWeek();
+      case "nido": return viewNido();
       case "spesa": return viewShop();
       case "giochi": return viewPlay();
       case "attivita": return viewActivity(r.id);
@@ -1162,11 +1163,13 @@
       <p class="small muted center">Tocca un cibo per segnare quando l'ha assaggiato e come è andata.</p>`;
   }
 
+  const freqNote = id => { const f = Nutri.freq(id); return `<b>Quante volte:</b> ${f[0].charAt(0).toLowerCase() + f[0].slice(1)}. ${f[1]}`; };
   function openFood(id) {
     const f = FOODS.find(x => x.id === id); if (!f) return;
     const e = foods[id] || { date: iso(today0()), r: "si", note: "", n: 1 };
     openSheet(`
       <h2>${esc(f.n)} ${f.al ? `<span class="tag al">${ALLERGENS[f.al].e} ${ALLERGENS[f.al].n}</span>` : ""}</h2>
+      <div class="note small">🗓️ ${freqNote(id)}</div>
       <form id="foodForm" data-id="${id}">
         <label class="field"><span>Primo assaggio</span><input type="date" name="date" value="${e.date}" max="${iso(today0())}" required></label>
         ${foods[id] ? `<p class="small muted" style="margin-top:-8px">Ultima volta: ${fmt(parseISO(foodLast(foods[id])), { day: "numeric", month: "long" })}</p>` : ""}
@@ -1249,7 +1252,7 @@
   const POO_COL = [["gialla", "🟡 Gialla", "gialla"], ["verde", "🟢 Verde", "verde"], ["marrone", "🟤 Marrone", "marrone"], ["nera", "⚫ Nera", "nera", 1], ["rossa", "🔴 Con sangue", "con sangue", 1], ["bianca", "⚪ Bianca o grigia", "bianca o grigia", 1]];
   function logTitle(x) {
     switch (x.type) {
-      case "pasto": { const rc = x.rec && recipeById(x.rec); return rc ? rc.t : (x.foods || []).map(foodName).join(", ") || "Pappa"; }
+      case "pasto": { if (x.rec === "nido") return (x.slot === "merenda" ? "Merenda" : "Pranzo") + " al nido"; const rc = x.rec && recipeById(x.rec); return rc ? rc.t : (x.foods || []).map(foodName).join(", ") || "Pappa"; }
       case "latte": return x.kind === "biberon" ? "Biberon" + (x.ml ? " · " + x.ml + " ml" : "") : "Seno" + (x.side ? " " + ({ sx: "sinistro", dx: "destro", entrambi: "entrambi" })[x.side] : "") + (x.min ? " · " + x.min + " min" : "");
       case "sonno": return x.end ? "Nanna di " + durTxt(sleepMin(x)) : "Sta dormendo da " + durTxt(sleepMin(x));
       case "pannolino": {
@@ -1267,7 +1270,7 @@
   function logSub(x) {
     const bits = [];
     if (x.time) bits.push(x.type === "sonno" && x.end ? x.time + "–" + x.end : x.time);
-    if (x.type === "pasto") { if (x.rec && recipeById(x.rec)) bits.push((x.foods || []).map(foodName).join(", ")); if (x.q) bits.push(({ poco: "ne ha mangiato poco", meta: "circa metà", tutto: "tutto" })[x.q]); if (x.r && REACT[x.r]) bits.push(REACT[x.r][0] + " " + REACT[x.r][1]); }
+    if (x.type === "pasto") { if (x.rec === "nido" || (x.rec && recipeById(x.rec))) bits.push((x.foods || []).map(foodName).join(", ")); if (x.q) bits.push(({ poco: "ne ha mangiato poco", meta: "circa metà", tutto: "tutto" })[x.q]); if (x.r && REACT[x.r]) bits.push(REACT[x.r][0] + " " + REACT[x.r][1]); }
     if (x.note) bits.push(x.note);
     if (x.by && raw.get("sync", null)) bits.push("✍️ " + x.by);
     return bits.join(" · ");
@@ -1413,7 +1416,7 @@
     if (type === "pasto") {
       const sel = new Set(v.foods || []);
       const recent = Object.keys(foods).sort((a, b) => foodLast(foods[b]).localeCompare(foodLast(foods[a]))).slice(0, 12);
-      const list = [...new Set([...sel, ...recent, ...FOODS.map(fd => fd.id)])], rc = v.rec && recipeById(v.rec);
+      const list = [...new Set([...sel, ...recent, ...FOODS.map(fd => fd.id)])], rc = v.rec === "nido" ? { e: "🏫", t: "Al nido" } : v.rec && recipeById(v.rec);
       f = (rc ? `<div class="note small">${rc.e} <b>${esc(rc.t)}</b>: togli i cibi che non hai messo o aggiungine altri.</div><input type="hidden" name="rec" value="${esc(v.rec)}"><input type="hidden" name="slot" value="${esc(v.slot || "")}">` : "") + time("time", "Ora", v.time || (d === iso(today0()) ? nowHM() : "12:30")) + `
         <div class="field"><span>Che cosa ha mangiato?</span></div>
         <input class="search" type="search" id="lgFoodQ" placeholder="Cerca un cibo (zucca, mela…)" autocomplete="off">
@@ -1801,14 +1804,24 @@
   const NEW_EVERY = 3;   // un cibo nuovo ogni 3 giorni, mai a cena: se c'è una reazione si capisce da cosa
   const FIRST_FOODS = ["zucchina", "carota", "patata", "zucca", "finocchio", "riso", "mais", "tapioca"];   // dolci e digeribili: le prime da proporre
 
+  // Ingredienti di una ricetta tradotti in cibi, una volta sola: per ogni riga le alternative («tacchino o pollo»)
+  const PARSED = new WeakMap();
+  function parsedIng(r) {
+    let p = PARSED.get(r);
+    if (!p) {
+      const read = t => FOODS.filter(f => FOOD_KEYS[f.id] && FOOD_KEYS[f.id].test(t)).map(f => f.id), opt = i => /facoltativ/i.test(i);
+      // le alternative senza cibi («zucca (delica o mantovana)», «acqua o brodo») non tolgono il cibo dalla riga
+      p = { lines: r.ing.filter(i => !opt(i)).map(l => normTxt(l).replace(/\((o|oppure) /g, " o ").replace(/[()]/g, " ").split(/\s(?:o|oppure)\s/).map(read).filter(ids => ids.length)),
+        opt: r.ing.filter(opt).flatMap(l => read(normTxt(l)).filter(id => foodById(id).al)) };
+      PARSED.set(r, p);
+    }
+    return p;
+  }
   // Cibi di una ricetta. Per ogni ingrediente (esclusi i facoltativi) si sceglie l'alternativa
   // («tacchino o pollo», «crema di riso o di pastina») con meno cibi ancora da provare.
   function recipeNeeds(r, known) {
-    const use = new Set(), swap = new Set(), bad = id => !known.has(id) || (foods[id] && foods[id].r === "reaz");
-    r.ing.filter(i => !/facoltativ/i.test(i)).forEach(line => {
-      // le alternative senza cibi («zucca (delica o mantovana)», «acqua o brodo») non tolgono il cibo dalla riga
-      const alts = normTxt(line).replace(/\((o|oppure) /g, " o ").replace(/[()]/g, " ").split(/\s(?:o|oppure)\s/)
-        .map(alt => FOODS.filter(f => FOOD_KEYS[f.id] && FOOD_KEYS[f.id].test(alt)).map(f => f.id)).filter(ids => ids.length);
+    const use = new Set(), swap = new Set(), bad = id => !known.has(id) || (foods[id] && foods[id].r === "reaz"), parsed = parsedIng(r);
+    parsed.lines.forEach(alts => {
       let best = null;
       alts.forEach(ids => {
         const miss = ids.filter(bad).length;
@@ -1820,11 +1833,11 @@
     });
     const ids = [...use], idAl = ids.map(id => foodById(id).al).filter(Boolean), optAl = new Set(), without = [];
     // un allergene che compare solo negli ingredienti facoltativi non blocca la ricetta: si prepara senza
-    r.ing.filter(i => /facoltativ/i.test(i)).forEach(l => FOODS.forEach(f => {
-      if (!f.al || !FOOD_KEYS[f.id] || !FOOD_KEYS[f.id].test(normTxt(l))) return;
-      optAl.add(f.al);
-      if (!idAl.includes(f.al) && !alOk(f.al) && !without.includes(f.id)) without.push(f.id);
-    }));
+    parsed.opt.forEach(id => {
+      const al = foodById(id).al;
+      optAl.add(al);
+      if (!idAl.includes(al) && !alOk(al) && !without.includes(id)) without.push(id);
+    });
     return { ids, without, swap: [...swap], fresh: ids.filter(id => !known.has(id)), al: [...new Set(r.al.filter(a => idAl.includes(a) || !optAl.has(a)).concat(idAl))] };
   }
   // Allergene introdotto e senza reazioni
@@ -1845,14 +1858,15 @@
     const k = new Set(Object.keys(foods).filter(id => foods[id])), t = iso(today0());
     Object.keys(plan).filter(x => x >= t && x <= d).sort().forEach(x => MEAL_KEYS.forEach(mm => {
       if (x === d && mealOrd(mm) >= mealOrd(m)) return;
-      const r = plan[x] && plan[x][mm] && recipeById(plan[x][mm]);
+      const r = recipeById(slotOf(x, mm));
       if (r) recipeNeeds(r, k).ids.forEach(id => k.add(id));
     }));
     return k;
   }
   // Pappe al giorno: quelle scelte da voi, altrimenti solo il pranzo fino ai 7 mesi; la merenda se l'avete attivata
   const mealsOn = d => settings.meals || ((ageAt(d) || { m: 6 }).m >= 7 ? 2 : 1);
-  const wantMeals = d => ["pranzo"].concat(settings.snack ? ["merenda"] : [], mealsOn(d) === 2 ? ["cena"] : []);
+  // Quelli da preparare a casa: i pasti che fa al nido non contano
+  const wantMeals = d => ["pranzo"].concat(settings.snack ? ["merenda"] : [], mealsOn(d) === 2 ? ["cena"] : []).filter(m => !nidoAt(d, m));
   // Primo giorno delle proposte: oggi, oppure i 6 mesi se non ha ancora assaggiato niente
   function planFrom() {
     const t = iso(today0());
@@ -1871,7 +1885,7 @@
   const canKeep = r => batch() === 2 && doseInfo(r.id).domani !== false;
   // Di quanto moltiplicare gli ingredienti: alcune ricette (polpette, muffin…) bastano già per più dosi
   const factorFor = (r, doses) => Math.max(1, Math.ceil(doses / Math.max(1, doseInfo(r.id).dosi || 1)));
-  const slotOf = (d, m) => (plan[d] || {})[m] || null;
+  const slotOf = (d, m) => (plan[d] && plan[d][m] && !nidoAt(d, m) ? plan[d][m] : null);
   const flagOf = (d, m, k) => ((plan[d] || {})[k] || {})[m];
   const nextDay = d => iso(addDays(parseISO(d), 1));
   function leftSrc(d, m) {
@@ -1918,26 +1932,213 @@
   }
   const whenTxt = (d, m) => { const n = daysBetween(today0(), parseISO(d)); return (n === 0 ? "oggi" : n === 1 ? "domani" : n === -1 ? "ieri" : fmt(parseISO(d), { weekday: "long" })) + " a " + m; };
 
-  /* --- Equilibrio della settimana: quante volte su 14 pasti principali (frequenze consigliate dal primo anno) --- */
-  const GROUPS = [
-    { k: "carne", e: "🍗", n: "carne", max: 4, ids: ["tacchino", "pollo", "coniglio", "manzo", "maiale", "agnello"] },
-    { k: "pesce", e: "🐟", n: "pesce", max: 3, ids: ["merluzzo", "platessa", "orata", "salmone", "trota", "crostacei", "molluschi"] },
-    { k: "legumi", e: "🫘", n: "legumi", max: 4, ids: ["lenticchie", "ceci", "fagioli", "tofu", "piselli"] },
-    { k: "uovo", e: "🥚", n: "uovo", max: 2, ids: ["uovo"] },
-    { k: "formaggio", e: "🧀", n: "formaggi", max: 2, ids: ["ricotta", "mozzarella"] }
-  ];
-  const groupOf = ids => GROUPS.find(g => g.ids.some(id => ids.includes(id))) || null;
-  const mainMeals = d => MEAL_KEYS.filter(m => m !== "merenda" && slotOf(d, m));
-  function weekBalance(days) {
-    const n = {};
-    let veg = 0;
-    days.forEach(d => mainMeals(d).forEach(m => { const r = recipeById(slotOf(d, m)); if (!r) return; const g = groupOf(recipeNeeds(r, new Set()).ids); if (g) n[g.k] = (n[g.k] || 0) + 1; else veg++; }));
-    return { n, veg };
-  }
+  // Carne, pesce, legumi, uovo, formaggi: gruppi e frequenze stanno in js/nutrizione.js
+  const GROUPS = Nutri.GROUPS, groupOf = Nutri.groupOf;
+  // Gruppi presenti nei pasti principali di un giorno, nido compreso
+  const dayGroups = (d, but) => ["pranzo", "cena"].filter(m => m !== but).flatMap(m => { const b = mealBase(d, m), g = b && !b.unknown && (b.groups || [(groupOf(b.ids) || {}).k]); return g || []; }).filter(Boolean);
   const weekDays = start => Array.from({ length: 7 }, (_, i) => iso(addDays(start, i)));
   // Quello che si cucina in quei giorni: ricetta, dosi, moltiplicatore degli ingredienti, dove va la seconda dose
   function cookList(days) {
     return days.flatMap(d => MEAL_KEYS.filter(m => dosesAt(d, m)).map(m => { const r = recipeById(slotOf(d, m)), doses = dosesAt(d, m); return { d, m, r, doses, f: factorFor(r, doses), second: leftOf(d, m) }; }));
+  }
+
+  /* ---------------- Nido: la mensa della settimana ----------------
+     nido = { cfg: { on, days: [1…5], meals: ["pranzo", "merenda"], from: primo giorno, anchor: un lunedì, first: quale settimana del menu è quella },
+       w1…w8: { days: [{ p: [piatti], m: [merenda], x: 1 se chiuso } × 5], mon: lunedì (solo nei calendari con le date) },
+       "off-AAAA-MM-GG": ultimo giorno a casa (chiusure, malattia) }
+     Ogni modifica crea un oggetto nuovo (saveNido): così la memoria dei pasti già calcolati si azzera da sola. */
+  const NIDO_D = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì"];
+  const FESTE = { "01-01": "Capodanno", "01-06": "Epifania", "04-25": "Liberazione", "05-01": "Festa del lavoro", "06-02": "Festa della Repubblica", "08-15": "Ferragosto", "10-04": "San Francesco", "11-01": "Ognissanti", "12-08": "Immacolata", "12-25": "Natale", "12-26": "Santo Stefano" };
+  function easterMonday(y) {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = b >> 2, e = b % 4, g = Math.floor((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = c >> 2, k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    return iso(new Date(y, Math.floor(n / 31) - 1, (n % 31) + 2));
+  }
+  const festa = d => FESTE[d.slice(5)] || (d === easterMonday(Number(d.slice(0, 4))) ? "Pasquetta" : null);
+  const nidoKeys = () => Object.keys(nido || {}).filter(k => /^w\d+$/.test(k) && nido[k]).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const nidoWeeks = () => nidoKeys().map(k => nido[k]);
+  const nidoOn = () => !!(nido && nido.cfg && nido.cfg.on);
+  const nidoOffs = () => Object.keys(nido || {}).filter(k => k.startsWith("off-") && nido[k]).map(k => [k.slice(4), nido[k]]).sort();
+  const nidoOff = d => nidoOffs().find(([a, b]) => d >= a && d <= b) || null;
+  // Quale settimana del menu vale in quella che comincia lunedì mon (-1 = il menu non c'è)
+  function nidoIndex(mon) {
+    const ws = nidoWeeks(), k = ws.findIndex(w => w.mon === mon), loop = ws.map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0), c = nido.cfg;
+    if (k >= 0 || !loop.length) return k;
+    const n = Math.round(daysBetween(parseISO(c.anchor), parseISO(mon)) / 7) + (c.first || 0);
+    return loop[((n % loop.length) + loop.length) % loop.length];
+  }
+  let nidoMemo = new Map(), nidoRef = null;
+  function nidoDay(d) {
+    if (!nidoOn() || d < nido.cfg.from) return null;
+    if (nidoRef !== nido) { nidoMemo = new Map(); nidoRef = nido; }
+    if (nidoMemo.has(d)) return nidoMemo.get(d);
+    const wd = (parseISO(d).getDay() + 6) % 7, c = nido.cfg;
+    let r = null;
+    if (wd < 5 && c.days.includes(wd + 1) && !festa(d) && !nidoOff(d)) {
+      const i = nidoIndex(iso(mondayOf(parseISO(d)))), day = i >= 0 ? nidoWeeks()[i].days[wd] : null;
+      if (!(day && day.x)) r = { i, wd, day: day || {}, at: {} };
+    }
+    nidoMemo.set(d, r);
+    return r;
+  }
+  // Il pasto che mangia al nido quel giorno, con i cibi riconosciuti; null se mangia a casa
+  function nidoAt(d, m) {
+    const x = nidoDay(d);
+    if (!x || !nido.cfg.meals.includes(m)) return null;
+    return x.at[m] || (x.at[m] = nidoMeal((m === "pranzo" ? x.day.p : x.day.m) || [], m));
+  }
+  function nidoMeal(list, m) {
+    const dishes = list.map(t => Object.assign({ t }, Nido.dish(t))), ids = [...new Set(dishes.flatMap(x => x.ids))], gen = {};
+    dishes.forEach(x => x.ids.forEach(id => { if (!x.gen[id]) gen[id] = null; else if (gen[id] === undefined) gen[id] = x.gen[id]; }));
+    const gs = [...new Set(dishes.map(x => Nutri.groupOf(x.ids.filter(id => id !== "piselli"))).filter(Boolean).map(g => g.k))];
+    if (!gs.length && ids.includes("piselli")) gs.push("legumi");
+    return { m, nido: true, dishes, t: list.join(", "), ids, gen, groups: gs, tags: [...new Set(dishes.flatMap(x => x.tags))], oil: true, snack: m === "merenda", unknown: !list.length };
+  }
+  // Cibi del nido da controllare: reazioni già avute e cibi mai assaggiati a casa. Di «pesce» o «verdura» senza altro si guarda solo l'allergene.
+  function nidoAlerts(n) {
+    const reac = [], news = [];
+    n.ids.forEach(id => {
+      const f = foodById(id), g = n.gen[id], bad = f.al && FOODS.some(x => x.al === f.al && foods[x.id] && foods[x.id].r === "reaz");
+      if (g ? bad : foods[id] && foods[id].r === "reaz") { reac.push(g || foodName(id).toLowerCase()); return; }
+      if (f.al ? !allergenIntroduced(f.al) || (!g && !foods[id] && !FOODS.some(x => x.al === f.al && foods[x.id])) : !g && !foods[id]) news.push({ id, n: g && f.al ? (ALLERGENS[f.al] || {}).n || g : foodName(id), al: f.al });
+    });
+    return { reac, news };
+  }
+  function saveNido(patch) {
+    nido = Object.assign({}, nido, patch); S.set("nido", nido);
+    // i pasti che ora mangia al nido escono dal menu di casa
+    const t = iso(today0()); let n = 0;
+    Object.keys(plan).filter(d => d >= t).forEach(d => MEAL_KEYS.forEach(m => { if (plan[d] && plan[d][m] && nidoAt(d, m)) { putSlot(d, m, null); n++; } }));
+    if (n) S.set("plan", plan);
+    return n;
+  }
+
+  /* ---------------- Valutazione di pasto, giornata e settimana (js/nutrizione.js) ---------------- */
+  const triedSet = () => new Set(Object.keys(foods).filter(id => foods[id]));
+  // Cibi che si possono aggiungere a un pasto: già assaggiati, senza reazioni
+  const safeFoods = () => new Set(FOODS.filter(f => foods[f.id] && foods[f.id].r !== "reaz" && (!f.al || alOk(f.al))).map(f => f.id));
+  const hasOil = r => r.ing.some(i => /\bolio\b/i.test(i));
+  const slotOfTime = t => { const n = toMin(t || "12:30"); return n >= 660 && n < 900 ? "pranzo" : n >= 1080 ? "cena" : "merenda"; };
+  // Quello che ha mangiato (dal diario), che mangia al nido o che è in programma a casa in quel pasto
+  function mealBase(d, m) {
+    const logs = d > iso(today0()) ? [] : diaryAll().filter(x => x.type === "pasto" && x.date === d && (x.foods || []).length && (x.slot || slotOfTime(x.time)) === m);
+    if (logs.length) return { m, logged: true, r: recipeById(logs[0].rec), nido: logs.some(x => x.rec === "nido"), ids: [...new Set(logs.flatMap(x => x.foods))], oil: true, snack: m === "merenda", tags: [] };
+    const n = nidoAt(d, m), r = n ? null : recipeById(slotOf(d, m));
+    return n || (r ? { m, r, ids: recipeNeeds(r, triedSet()).ids, oil: hasOil(r), snack: m === "merenda", tags: [] } : null);
+  }
+  /* Che cosa aggiungere a una pappa di casa perché il pasto sia completo: cereali, una fonte di proteine e ferro, verdura, olio, frutta.
+     Solo cibi già provati e di stagione, diversi da quelli del resto della giornata, a rotazione. */
+  // Proteine da aggiungere alle pappe di sole verdure: il gruppo che in quella settimana manca di più e che non c'è già in giornata
+  const EASY_PROT = { legumi: ["lenticchie", "ceci", "piselli", "fagioli"], formaggio: ["ricotta", "mozzarella"], uovo: ["uovo"], carne: ["tacchino", "pollo", "coniglio", "manzo"], pesce: ["salmone", "merluzzo", "platessa", "orata", "trota"] };
+  function weekProtein(d, m, ok) {
+    const keys = weekDays(mondayOf(parseISO(d))), n = {}, gaps = [];
+    keys.forEach(k => ["pranzo", "cena"].forEach(x => { const b = mealBase(k, x); if (!b || b.unknown) return; const g = b.groups || [(groupOf(b.ids) || {}).k].filter(Boolean); g.forEach(y => { n[y] = (n[y] || 0) + 1; }); if (!g.length && b.r && !b.logged) gaps.push([k, x]); }));
+    let id = null;
+    for (const [k, x] of gaps) {
+      const day = dayGroups(k), best = GROUPS.filter(g => EASY_PROT[g.k].some(y => ok.has(y)) && !day.includes(g.k)).sort((a, b) => (n[a.k] || 0) / a.max - (n[b.k] || 0) / b.max)[0];
+      const list = best ? EASY_PROT[best.k].filter(y => ok.has(y)) : [];
+      if (best) n[best.k] = (n[best.k] || 0) + 1;
+      if (k === d && x === m) { id = list[Math.round(parseISO(d) / DAY) % (list.length || 1)] || null; break; }
+    }
+    return id;
+  }
+  const ALL_YEAR = ["carota", "mela", "pera", "banana", "piselli", "fagiolini", "zucchina"];
+  function extrasOf(d, m, b) {
+    b = b || mealBase(d, m);
+    const a = (ageAt(d) || { m: 6 }).m;
+    if (!b || !b.r || b.logged || b.nido || b.snack || a < 6) return [];
+    const p = Nutri.parts(b), ok = safeFoods(), out = [], turn = Math.round(parseISO(d) / DAY) * 2 + mealOrd(m), near = Nutri.SEASON[season(parseISO(d))];
+    const rest = MEAL_KEYS.filter(x => x !== m).map(x => mealBase(d, x)).filter(x => x && !x.unknown), seen = new Set(rest.flatMap(x => x.ids).concat(b.ids));
+    const pick = (k, list) => {
+      const l = list.filter(id => ok.has(id)), s = l.filter(id => !seen.has(id)), id = (s.length ? s : l)[turn % ((s.length ? s : l).length || 1)];
+      if (id) { out.push({ k, id, how: Nutri.serve(k, id) }); seen.add(id); }
+      return id;
+    };
+    const fresh = f => { const l = FOODS.map(x => x.id).filter(f), s = l.filter(id => near.includes(id)); return s.some(id => ok.has(id)) ? s : l.filter(id => ALL_YEAR.includes(id)); };
+    if (a >= 7) {
+      if (!p.cereali) pick("cereali", ["riso", "mais", "grano", "patata", "avena", "pane"]);
+      if (!p.group) pick("proteine", [weekProtein(d, m, ok)].filter(Boolean)) || p.proteine || pick("proteine", ["parmigiano"]);
+      if (!p.verdura) pick("verdura", fresh(id => Nutri.isVeg(id) && id !== "piselli" && id !== "sedano" && (rest.some(x => x.ids.some(y => Nutri.VITA.includes(y))) || Nutri.VITA.includes(id) || !["carota", "zucca"].some(y => ok.has(y)))));
+    }
+    if (!p.grassi) out.push({ k: "grassi", id: "olio", how: Nutri.serve("grassi") });
+    // frutta: due volte al giorno in tutto, contando merenda e nido; sempre se il pasto non ha vitamina C e ha ferro da assorbire
+    const fr = rest.filter(x => x.ids.some(Nutri.isFruit)).length + (m === "cena" && rest.some(x => x.m === "pranzo" && x.r && !x.ids.some(Nutri.isFruit)) ? 1 : 0);
+    if (!p.frutta && (fr < 2 || (fr < 3 && p.ferro && !p.vitC))) pick("frutta", fresh(Nutri.isFruit));
+    return out;
+  }
+  function mealFull(d, m) {
+    const b = mealBase(d, m);
+    if (!b || b.unknown) return null;
+    const extra = extrasOf(d, m, b);
+    return extra.length ? Object.assign({}, b, { extra, ids: b.ids.concat(extra.map(x => x.id).filter(id => id !== "olio")), oil: b.oil || extra.some(x => x.id === "olio") }) : b;
+  }
+  const dayMeals = d => MEAL_KEYS.map(m => mealFull(d, m)).filter(Boolean);
+  const dayOpts = d => ({ age: (ageAt(d) || { m: 6 }).m, feed: settings.feed || "seno", want: MEAL_KEYS.filter(m => nidoAt(d, m) || wantMeals(d).includes(m)) });
+  const evalDay = d => Nutri.day(dayMeals(d), dayOpts(d));
+  function evalWeek(keys) {
+    const days = keys.map(d => ({ d, meals: dayMeals(d) })).filter(x => x.meals.length);
+    return days.length ? Nutri.week(days, { age: dayOpts(keys[3]).age, of: dayOpts }) : null;
+  }
+  const canEval = d => { const a = (ageAt(d) || { m: 0 }).m; return a >= 6 && a < 36 && planFrom() <= (d > iso(today0()) ? d : iso(today0())); };
+  const DAY_LV = { completa: ["✅", "Giornata completa", "ok"], quasi: ["👍", "Quasi completa", "mid"], manca: ["⚠️", "Da completare", "low"], parziale: ["⏳", "Manca qualcosa", "part"] };
+  const missTxt = (d, e) => (e.miss.some(m => nidoAt(d, m)) ? "manca il menu del nido" : (e.miss.length > 1 ? "mancano " : "manca ") + e.miss.map(m => ({ pranzo: "il pranzo", merenda: "la merenda", cena: "la cena" }[m])).join(" e "));
+  function dayChip(d) {
+    if (!canEval(d)) return "";
+    const e = evalDay(d);
+    if (e.empty) return "";
+    const lv = DAY_LV[e.level], c = e.checks.filter(x => x.ok < 2).sort((a, b) => a.ok - b.ok)[0];
+    return `<button class="wk-eval ${lv[2]}" data-act="day-eval" data-d="${d}"><span aria-hidden="true">${lv[0]}</span><span class="grow">${e.level === "parziale" ? cap(missTxt(d, e)) : lv[1] + (c && e.level !== "completa" ? ": " + c.n.toLowerCase() : "")}</span><span aria-hidden="true">›</span></button>`;
+  }
+  const PARTS = [["cereali", "🌾", "Cereali"], ["proteine", "🍗", "Proteine e ferro"], ["verdura", "🥦", "Verdura"], ["grassi", "🫒", "Olio"], ["frutta", "🍎", "Frutta"]];
+  // Le cinque parti di un pasto: presenti ✓, da aggiungere ＋, assenti –
+  function partChips(b, extra) {
+    const p = Nutri.parts(b), add = k => (extra || []).find(x => x.k === k);
+    return PARTS.map(([k, e, n]) => { const x = add(k); return x ? `<span class="tag yellow">＋ ${x.id === "olio" ? "olio" : esc(foodName(x.id).toLowerCase())}</span>` : p[k] ? `<span class="tag green">✓ ${n}</span>` : k === "frutta" ? "" : `<span class="tag">– ${n}</span>`; }).join("");
+  }
+  const extraHow = x => `<li><b>${x.id === "olio" ? "Olio extravergine" : esc(foodName(x.id).replace(/\s*\(.*\)/, ""))}</b>: ${x.how}</li>`;
+  const LV_TXT = ["da rinforzare", "quasi", "bene"], qn = v => (v >= 20 ? Math.round(v) : Math.round(v * 10) / 10).toLocaleString("it-IT");
+  const nutRows = nuts => nuts.map(x => `<div class="nu-row l${x.lv}"><span class="nu-n">${x.e} ${x.n}</span><span class="nu-bar" role="img" aria-label="${Math.round(x.r * 100)}% del riferimento"><i style="width:${Math.min(100, Math.round(x.r * 100))}%"></i></span><span class="nu-l">${LV_TXT[x.lv]}</span>
+    ${x.lv < 2 ? `<small>Circa ${qn(x.v)} su ${qn(x.need)} ${["ferro", "zinco", "calcio", "vitC"].includes(x.k) ? "mg" : x.k === "prot" ? "g" : "µg"}. ${x.tip} Si trova in ${x.from}.</small>` : ""}</div>`).join("");
+  const IRON_NOTE = "Il ferro è il più difficile per tutti: dopo i 6 mesi il fabbisogno è alto e quasi nessuno lo copre solo con le pappe. Per questo a ogni pasto c'è una fonte di ferro. Se avete dubbi parlatene con il pediatra: gli integratori li decide lui.";
+  const VITD_NOTE = "La vitamina D non si copre con il cibo: per questo il pediatra prescrive le gocce, di solito per tutto il primo anno.";
+  const EVAL_SRC = `<details class="group"><summary>📚 Come facciamo i conti</summary><div class="prose" style="padding:0 16px 14px">
+    <p>L'<b>OMS</b> chiede una dieta varia: carne, pesce o uova <b>ogni giorno</b>, frutta e verdura <b>ogni giorno</b>, legumi spesso, e almeno <b>5 gruppi di alimenti su 8</b> nella giornata, latte compreso. Non dà però un numero di volte a settimana per ogni cibo: le frequenze (carne 3-4, pesce 2-3, legumi 3-4, uovo 1-2, formaggi 1-2 su 14 pasti) vengono dalle <b>indicazioni italiane per i nidi</b>.</p>
+    <p>I nutrienti sono una <b>stima</b>: porzioni consigliate per l'età, tabelle di composizione USDA, latte secondo l'età e il tipo di allattamento che avete scelto, confrontati con i valori europei EFSA. Se mangia meno, va bene lo stesso: conta la varietà nella settimana, e la crescita la segue il pediatra.</p>
+    <p><a href="https://www.who.int/publications/i/item/9789240081864" target="_blank" rel="noopener">OMS, alimentazione complementare (2023)</a><br><a href="https://www.who.int/publications/i/item/9789240018389" target="_blank" rel="noopener">OMS/UNICEF, indicatori 0-23 mesi</a><br><a href="https://municipium-images-production-autopilot.s3.eu-south-1.amazonaws.com/s3/4470/allegati/servizi/educazione-e-formazione/alim-asilonidolattanti-6-12-mesi-2023-def.pdf" target="_blank" rel="noopener">Comune di Monza, menu nido 6-12 mesi</a><br><a href="https://www.ats-bg.it/system/files/pagina_standard/files/3051/13826/ATSBG-Consigli%20alimentari%20per%20il%20pasto%20a%20casa.pdf" target="_blank" rel="noopener">ATS Bergamo, il pasto a casa quando mangia al nido</a><br><a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA, valori di riferimento</a></p></div></details>`;
+
+  function openDayEval(d) {
+    const e = evalDay(d), meals = dayMeals(d), lv = DAY_LV[e.level] || ["", "Niente in programma", ""], nuts = Nutri.levels(e.nut, Nutri.need(dayOpts(d).age)), st = ["⚠️", "🟡", "✅"];
+    openSheet(`<h2>⚖️ ${cap(fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" }))}</h2>
+      <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b>${e.level === "parziale" ? ": " + missTxt(d, e) + ". I conti qui sotto valgono per i pasti già scelti." : ""}</p>
+      ${meals.map(x => `<div class="ev-meal"><b>${mealLabel(x.m)}${x.nido ? " · 🏫 al nido" : ""}${x.logged ? " · ✅ dal diario" : ""}</b><span>${esc(x.logged ? x.ids.map(foodName).join(", ") : x.nido ? x.t : x.r.t)}</span>${x.snack ? "" : `<div>${partChips(x.extra ? mealBase(d, x.m) : x, x.extra)}</div>`}</div>`).join("")}
+      <div class="card ev-list">${e.checks.map(c => `<div class="ev-row"><span aria-label="${["da sistemare", "quasi", "bene"][c.ok]}">${st[c.ok]}</span><span class="grow"><b>${c.e} ${c.n}</b><small>${esc(c.t)}</small></span></div>`).join("")}</div>
+      ${e.level === "parziale" ? "" : `<div class="wk-sep">Nutrienti della giornata, latte compreso</div><div class="card nu">${nutRows(nuts)}</div>`}
+      <p class="small muted">${VITD_NOTE} Una giornata meno varia non è un problema: guarda soprattutto la settimana.</p>
+      <button class="btn ghost block" data-act="close">Chiudi</button>`);
+  }
+  const WEEK_LV = { ottima: ["🌟", "Settimana ben equilibrata", "ok"], buona: ["👍", "Buona, con qualche ritocco", "mid"], migliorare: ["🛠️", "Si può migliorare", "low"], poca: ["⏳", "Ancora pochi pasti per valutarla", "part"] };
+  const freqRow = g => `<div class="fq-row${g.ok ? " off" : ""}"><span class="grow">${g.e} ${cap(g.n)}</span><span class="fq-dots" aria-hidden="true">${Array.from({ length: Math.max(g.max, g.v) }, (_, i) => `<i class="${i < g.v ? (i >= g.max ? "over" : "on") : i < g.min ? "want" : ""}"></i>`).join("")}</span><b>${g.v}</b><small>${g.min === g.max ? g.min : g.min + "-" + g.max}</small></div>`;
+  function weekCard(w, cooks, planned) {
+    const lv = WEEK_LV[w.level];
+    return `<div class="card wk-info"><div class="card-kicker">⚖️ Valutazione della settimana</div>
+      <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b></p>
+      <div class="fq"><div class="fq-row head"><span class="grow">Volte su ${plural(w.mains, "pasto", "pasti")}${nidoOn() ? ", nido compreso" : ""}</span><b>ora</b><small>ideale</small></div>${w.groups.map(freqRow).join("")}</div>
+      ${w.tips.length ? `<ul class="ev-tips">${w.tips.slice(0, 3).map(t => `<li><span aria-hidden="true">${t.e}</span> ${esc(t.t)}</li>`).join("")}</ul>` : ""}
+      <button class="btn ghost small" data-act="week-eval">Nutrienti e consigli ›</button>
+      ${cooks.length ? `<p class="small muted" style="margin:10px 0 0">A casa cucini <b>${plural(cooks.length, "volta", "volte")}</b> per <b>${plural(planned, "pasto", "pasti")}</b>.${batch() === 2 ? " La seconda dose va in frigo e si mangia entro il giorno dopo." : ""}</p>` : ""}</div>`;
+  }
+  function openWeekEval() {
+    const start = weekStart(), keys = weekDays(start), w = evalWeek(keys);
+    if (!w) { toast("Questa settimana non c'è ancora niente in programma"); return; }
+    const lv = WEEK_LV[w.level], dn = d => cap(fmt(parseISO(d), { weekday: "short" }));
+    openSheet(`<h2>⚖️ Settimana ${fmt(start, { day: "numeric", month: "short" })} – ${fmt(addDays(start, 6), { day: "numeric", month: "short" })}</h2>
+      <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b></p>
+      <div class="ev-days">${keys.map(d => { const e = w.evals.find(x => x.d === d), l = e && DAY_LV[e.level]; return `<button ${l ? `class="${l[2]}" data-act="day-eval" data-d="${d}"` : "disabled"}><b>${dn(d)}</b><span>${l ? l[0] : "–"}</span></button>`; }).join("")}</div>
+      <div class="card nu"><div class="fq"><div class="fq-row head"><span class="grow">Volte a settimana</span><b>ora</b><small>ideale</small></div>${w.groups.map(freqRow).join("")}</div></div>
+      ${w.tips.length ? `<div class="wk-sep">Che cosa ritoccare</div><div class="card ev-list">${w.tips.map(t => `<div class="ev-row"><span aria-hidden="true">${t.e}</span><span class="grow">${esc(t.t)}</span></div>`).join("")}</div>` : `<div class="note small">Frequenze, varietà e gruppi di alimenti sono a posto: non c'è niente da cambiare.</div>`}
+      <div class="wk-sep">Nutrienti, media al giorno (latte compreso)</div>
+      <div class="card nu">${nutRows(w.nuts)}</div>
+      <p class="small muted">${IRON_NOTE}</p><p class="small muted">${VITD_NOTE} Iodio e omega 3 arrivano soprattutto dal latte e dal pesce.</p>
+      ${EVAL_SRC}<button class="btn ghost block" data-act="close">Chiudi</button>`);
   }
 
   const MEALS_TXT = { 0: "secondo l'età", 1: "solo pranzo", 2: "pranzo e cena" };
@@ -1947,8 +2148,13 @@
     const planned = keys.reduce((n, k) => n + MEAL_KEYS.filter(m => slotOf(k, m)).length, 0);
     const auto = keys.some(k => (plan[k] || {}).auto);
     const tried = Object.keys(foods).filter(id => foods[id]).length, alIn = KEY_ALLERGENS.filter(alOk).length;
-    const from = planFrom(), cooks = cookList(keys), bal = weekBalance(keys);
+    const from = planFrom(), cooks = cookList(keys), week = keys[6] >= from || keys[6] < t ? evalWeek(keys) : null, school = nidoOn() && keys.map(k => nidoDay(k)).find(Boolean);
     const slot = (k, m, l) => {
+      const nd = nidoAt(k, m);
+      if (nd) {
+        const al = nidoAlerts(nd), done = eatenLog(k, m);
+        return `<button class="wk-slot full nido${m === "merenda" ? " snack" : ""}" data-act="nido-slot" data-d="${k}" data-m="${m}"><span class="wk-e">🏫</span><span class="grow"><small>${cap(m)} al nido${done ? " ✅" : ""}</small><b>${nd.unknown ? "Menu non inserito" : esc(nd.dishes.map(x => x.t).filter((x, i, a2) => a2.length < 3 || !/^pane( |$)/i.test(x)).join(", "))}</b>${al.reac.length ? `<em class="wk-warn">⛔ ${esc(al.reac.join(", "))}: ha avuto una reazione</em>` : al.news.some(x => x.al) ? `<em class="wk-warn">⚠️ mai provato: ${esc(al.news.filter(x => x.al).map(x => x.n).join(", ").toLowerCase())}</em>` : ""}</span></button>`;
+      }
       const r = recipeById(slotOf(k, m)), src = r && leftSrc(k, m), eaten = r && eatenLog(k, m);
       if (!r) {
         const milk = (k >= t && k < from) || !wantMeals(k).includes(m);
@@ -1959,7 +2165,8 @@
         + (f && f.fit !== "no" && f.swap.length ? `<em class="wk-tip">con ${esc(f.swap.map(foodName).join(", ").toLowerCase())}</em>` : "")
         + (f && f.fit !== "no" && f.without.length ? `<em class="wk-warn">senza ${esc(f.without.map(foodName).join(", ").toLowerCase())}</em>` : "");
       const dose = src ? `<em class="wk-left">🥡 2ª dose, già pronta</em>` : n === 2 ? (sec ? `<em class="wk-cook">👩‍🍳 Cucini 2 dosi</em>` : `<em class="wk-warn">⚠️ 2ª dose: scegli quando</em>`) : batch() === 2 ? `<em class="wk-cook one">👩‍🍳 1 dose</em>` : "";
-      return `<button class="wk-slot full${src ? " left" : ""}${m === "merenda" ? " snack" : ""}" data-act="plan-open" data-d="${k}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${l}${eaten ? " · ✅" : ""}</small><b>${esc(r.t)}</b>${dose}${note}</span></button>`;
+      const ex = eaten || !canEval(k) ? [] : extrasOf(k, m);
+      return `<button class="wk-slot full${src ? " left" : ""}${m === "merenda" ? " snack" : ""}" data-act="plan-open" data-d="${k}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${l}${eaten ? " · ✅" : ""}</small><b>${esc(r.t)}</b>${ex.length ? `<em class="wk-plus">＋ ${esc(ex.map(x => (x.id === "olio" ? "olio" : foodName(x.id).replace(/\s*[(/].*/, "").toLowerCase())).join(", "))}</em>` : ""}${dose}${note}</span></button>`;
     };
     return `
       <div class="cal-head">
@@ -1969,18 +2176,16 @@
       </div>
       ${from > iso(end) ? `<div class="card wk-info" style="margin:0 0 12px"><p class="small" style="margin:0">🥄 Le pappe partono intorno ai 6 mesi: per ${ofName()} dal <b>${fmt(parseISO(from), { weekday: "long", day: "numeric", month: "long" })}</b>. «Proponi» prepara la prima settimana, un cibo nuovo alla volta.</p></div>` : ""}
       <button class="wk-opts" data-act="plan-opts"><span aria-hidden="true">⚙️</span><span class="grow">Pappe: ${MEALS_TXT[settings.meals || 0]}${settings.snack ? " + merenda" : ""} · ${batch() === 2 ? "cucini 2 dosi per volta" : "cucini 1 dose per volta"}</span><span class="muted">Cambia ›</span></button>
+      <a class="wk-opts" href="#/nido"><span aria-hidden="true">🏫</span><span class="grow">${nidoOn() ? (school ? (school.i >= 0 ? "Al nido: settimana " + (school.i + 1) + " del menu" : "Al nido: manca il menu di questa settimana") : "Questa settimana niente nido") : "Mangia al nido? Fotografa il menu della mensa"}</span><span class="muted">${nidoOn() ? "Menu ›" : "Aggiungi ›"}</span></a>
       <div class="btn-row" style="margin:0 0 12px"><button class="btn small" data-act="plan-auto">✨ ${auto ? "Proponi di nuovo" : "Proponi la settimana"}</button>
         ${planned ? `<button class="btn ghost small" data-act="menu-pdf">📄 Menu in PDF</button><button class="btn ghost small" data-act="shop-add-plan">🛒 Nella spesa</button><button class="btn ghost small" data-act="plan-clear">Svuota</button>` : ""}</div>
       ${keys.map((k, i) => {
-        const snack = settings.snack || slotOf(k, "merenda");
+        const snack = settings.snack || slotOf(k, "merenda") || nidoAt(k, "merenda");
         return `<div class="wk-day${k === t ? " today" : ""}${k < t ? " past" : ""}"><div class="wk-d"><b>${fmt(days[i], { weekday: "short" })}</b><small>${days[i].getDate()}</small></div>
-          <div class="wk-slots">${slot(k, "pranzo", mealLabel("pranzo"))}${slot(k, "cena", mealLabel("cena"))}${snack ? slot(k, "merenda", mealLabel("merenda")) : ""}</div></div>`;
+          <div class="wk-slots">${slot(k, "pranzo", mealLabel("pranzo"))}${slot(k, "cena", mealLabel("cena"))}${snack ? slot(k, "merenda", mealLabel("merenda")) : ""}${dayChip(k)}</div></div>`;
       }).join("")}
-      ${planned ? `<div class="card wk-info"><div class="card-kicker">⚖️ La settimana in breve</div>
-        <p class="small" style="margin:0 0 8px">${cooks.length ? `Cucini <b>${plural(cooks.length, "volta", "volte")}</b> per <b>${plural(planned, "pasto", "pasti")}</b>.` : ""}${batch() === 2 ? " La seconda dose va in frigo e si mangia entro il giorno dopo." : ""}</p>
-        <div>${GROUPS.map(g => `<span class="tag${(bal.n[g.k] || 0) > g.max ? " peach" : bal.n[g.k] ? " green" : ""}">${g.e} ${g.n} ${bal.n[g.k] || 0}</span>`).join("")}${bal.veg ? `<span class="tag">🥦 solo verdure e cereali ${bal.veg}</span>` : ""}</div>
-        <p class="small muted" style="margin:8px 0 0">Su 14 pasti l'ideale è circa: carne 3-4, pesce 2-3, legumi 3-4, uovo 1-2, formaggi 1-2.</p></div>` : ""}
-      <div class="card wk-info"><p class="small" style="margin:0">Le proposte usano solo i <b>cibi già provati (${tried})</b> e gli <b>allergeni già introdotti (${alIn} di ${KEY_ALLERGENS.length})</b>. Un cibo nuovo alla volta, mai a cena, ogni ${NEW_EVERY} giorni (✨): se c'è una reazione si capisce subito da cosa.</p>
+      ${week ? weekCard(week, cooks, planned) : ""}
+      <div class="card wk-info"><p class="small" style="margin:0">Le proposte usano solo i <b>cibi già provati (${tried})</b> e gli <b>allergeni già introdotti (${alIn} di ${KEY_ALLERGENS.length})</b>. Un cibo nuovo alla volta, mai a cena, ogni ${NEW_EVERY} giorni (✨): se c'è una reazione si capisce subito da cosa. Con <b>＋</b> trovi che cosa aggiungere perché il pasto sia completo${nidoOn() ? "; le pappe di casa tengono conto di quello che mangia al nido" : ""}.</p>
         <p class="small muted" style="margin:8px 0 0">I cibi provati si aggiornano da soli quando segni la pappa nel <a href="#/diario">diario</a>; gli allergeni si introducono uno alla volta dal <a href="#/allergeni">percorso allergeni</a>. Quanto mangiare lo decide ${name()}: segui il suo appetito.</p></div>`;
   }
   // Come organizzate le pappe: quanti pasti, merenda, dosi per volta
@@ -1997,12 +2202,13 @@
   function openSlotMenu(d, m) {
     const r = recipeById(slotOf(d, m));
     if (!r) { openPlanSlot(d, m); return; }
-    const src = leftSrc(d, m), sec = leftOf(d, m), n = dosesAt(d, m), log = eatenLog(d, m), past = d < iso(today0());
+    const src = leftSrc(d, m), sec = leftOf(d, m), n = dosesAt(d, m), log = eatenLog(d, m), past = d < iso(today0()), ex = extrasOf(d, m);
     const row = (act, e, t, sub, extra) => `<button class="food" data-act="${act}" data-d="${d}" data-m="${m}"${extra || ""}><span class="st">${e}</span><span class="grow">${t}${sub ? `<br><span class="small muted">${sub}</span>` : ""}</span></button>`;
     openSheet(`<h2>${r.e} ${esc(r.t)}</h2>
       <p class="small muted" style="margin-top:-6px">${mealLabel(m)} · ${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}</p>
       ${src ? `<div class="note small">🥡 <b>Seconda dose</b> di quello che cucini ${whenTxt(src.d, src.m)}: scaldala bene, falla intiepidire e non rimetterla in frigo.</div>`
         : n === 2 ? `<div class="note small">👩‍🍳 <b>Cucini 2 dosi.</b> ${sec ? `La seconda è per <b>${whenTxt(sec.d, sec.m)}</b>.` : "La seconda non ha ancora un posto: va mangiata entro il giorno dopo."}</div>` : ""}
+      ${m === "merenda" || !canEval(d) ? "" : `<div class="ev-meal"><b>Pasto completo</b><div>${partChips(mealBase(d, m), ex)}</div>${ex.length ? `<ul class="small">${ex.map(extraHow).join("")}</ul>` : ""}</div>`}
       <div class="card" style="padding:0;overflow:hidden">
         <a class="food" href="#/ricetta/${r.id}"><span class="st">📖</span><span class="grow">Apri la ricetta</span><span class="muted">›</span></a>
         ${d <= iso(today0()) ? (log ? row("log-edit", "✅", "Già segnata nel diario", "Tocca per modificarla", ` data-id="${esc(log.id)}"`) : row("plan-eat", "✅", "Segna come mangiata", "Finisce nel diario con i cibi già compilati")) : ""}
@@ -2066,36 +2272,54 @@
     S.set("plan", plan);
     return second;
   }
-  // Proposta della settimana: rifà solo le proposte automatiche da adesso in poi, lasciando le pappe scelte da voi.
-  // Usa i cibi già provati e gli allergeni già introdotti; un solo cibo nuovo (mai a cena) ogni NEW_EVERY giorni; con due dosi per
-  // volta mette subito la seconda entro il giorno dopo; alterna carne, pesce, legumi, uovo e formaggi e preferisce la stagione.
+  /* Proposta della settimana: rifà solo le proposte automatiche da adesso in poi, lasciando le pappe scelte da voi e i pasti del nido.
+     Usa i cibi già provati e gli allergeni già introdotti; un solo cibo nuovo (mai a cena) ogni NEW_EVERY giorni; con due dosi per volta
+     mette subito la seconda entro il giorno dopo. Prova più menu diversi, valuta ogni settimana intera (nido compreso) e tiene il più equilibrato. */
+  const TRIES = 200;   // sul computer mezzo secondo; sui telefoni lenti ci si ferma prima (vedi sotto)
   function autoPlan() {
     const from = planFrom(), t = iso(today0()), now = toMin(nowHM());
     let start = weekStart(), moved = false;
     if (iso(addDays(start, 6)) < from) { start = mondayOf(parseISO(from)); ui.wStart = iso(start); moved = true; }
-    const days = weekDays(start).filter(d => d >= from);
+    const all = weekDays(start), days = all.filter(d => d >= from), touch = all.concat(nextDay(all[6]));
     const late = (d, m) => d === t && now > { pranzo: 870, merenda: 1080, cena: 1260 }[m];   // pasti di oggi già passati
-    const seed = String((ui.planSeed = (ui.planSeed || Date.now() % 1e6) + 1));
     // via le proposte automatiche; le seconde dosi seguono il pasto in cui si cucina (quelle della settimana prima restano)
     days.forEach(d => MEAL_KEYS.forEach(m => { if (flagOf(d, m, "auto") && !leftSrc(d, m) && !late(d, m) && !eatenLog(d, m)) clearSlot(d, m); }));
-    const known = knownBy(days[0] || from, "pranzo");
+    const keep = touch.map(d => (plan[d] ? JSON.stringify(plan[d]) : null)), load = snap => touch.forEach((d, i) => { if (snap[i]) plan[d] = JSON.parse(snap[i]); else delete plan[d]; });
     // ultimo cibo nuovo: dal diario o già in programma prima di questi giorni (per esempio la domenica della settimana scorsa)
-    let lastNew = Object.keys(foods).filter(id => foods[id] && foods[id].date).map(id => foods[id].date).sort().pop() || null;
+    let last = Object.keys(foods).filter(id => foods[id] && foods[id].date).map(id => foods[id].date).sort().pop() || null;
     Object.keys(plan).filter(d => d >= t && d < (days[0] || from)).sort().forEach(d => MEAL_KEYS.forEach(m => {
       const r = recipeById(slotOf(d, m));
-      if (r && recipeNeeds(r, knownBy(d, m)).fresh.length && (!lastNew || d > lastNew)) lastNew = d;
+      if (r && recipeNeeds(r, knownBy(d, m)).fresh.length && (!last || d > last)) last = d;
     }));
     const manualNew = days.filter(d => MEAL_KEYS.some(m => { const r = recipeById(slotOf(d, m)); return r && recipeNeeds(r, knownBy(d, m)).fresh.length; }));
-    const used = {}, alWeek = {}, recent = [], fresh = [], grp = {};
-    const mains = days.reduce((s, d) => s + (mealsOn(d) === 2 ? 2 : 1), 0) || 1;
-    const count = (r, ids, n, m) => {
-      used[r.id] = (used[r.id] || 0) + n; recent.push(r.id);
-      const g = m !== "merenda" && groupOf(ids); if (g) grp[g.k] = (grp[g.k] || 0) + n;
-    };
-    let n = 0, cooked = 0, empty = 0;
+    // cibi che il nido servirà nelle prossime settimane e che non ha ancora assaggiato: meglio provarli prima a casa
+    const soon = new Set(nidoOn() && days[0] ? Array.from({ length: 28 }, (_, i) => iso(addDays(parseISO(days[0]), i))).flatMap(d => MEAL_KEYS.map(m => nidoAt(d, m))).filter(Boolean).flatMap(n => nidoAlerts(n).news.map(x => x.id)) : []);
+    const ctx = { all, days, late, last, manualNew, soon, known: knownBy(days[0] || from, "pranzo") };
+    let best = null;
+    const t0 = Date.now(), s0 = (ui.planSeed = (ui.planSeed || Date.now() % 1e6) + 1);
+    for (let i = 0; i < TRIES && (i < 6 || Date.now() - t0 < 900); i++) {
+      load(keep);
+      const res = fillWeek(ctx, s0 + "." + i), w = evalWeek(all);
+      const vote = (w ? Nutri.penalty(w) : 0) + res.empty * 12 - res.fresh.length * 2 - res.fresh.filter(([, id]) => soon.has(id)).length * 4;
+      if (!best || vote < best.vote) best = { vote, res, snap: touch.map(d => (plan[d] ? JSON.stringify(plan[d]) : null)) };
+    }
+    load(best.snap);
+    S.set("plan", plan);
+    return Object.assign(best.res, { moved: moved && from > t, from });
+  }
+  // Riempie i posti liberi della settimana, un pasto alla volta: vince la ricetta con il punteggio più alto
+  function fillWeek(ctx, seed) {
+    const { all, days, late, manualNew, soon } = ctx, known = new Set(ctx.known), used = {}, alWeek = {}, recent = [], fresh = [], grp = {}, cnt = {};
+    let lastNew = ctx.last, n = 0, cooked = 0, empty = 0;
+    const isMain = m => m !== "merenda", eaten = (ids, gs, k) => { ids.forEach(id => { cnt[id] = (cnt[id] || 0) + k; }); gs.forEach(g => { grp[g] = (grp[g] || 0) + k; }); };
+    const mains = all.reduce((s, d) => s + ["pranzo", "cena"].filter(m => nidoAt(d, m) || wantMeals(d).includes(m)).length, 0) || 1;
+    const top = g => Math.max(1, Math.round(g.max * mains / 14)), low = g => Math.floor(g.min * mains / 14 + 0.01), ANIMAL = ["carne", "pesce", "uovo"];
+    // quello che è già deciso: il nido in tutta la settimana e i pasti dei giorni passati
+    all.forEach(d => MEAL_KEYS.forEach(m => { const b = d < (days[0] || "9") || nidoAt(d, m) ? mealBase(d, m) : null; if (b && !b.unknown) eaten(b.ids, isMain(m) ? b.groups || [(groupOf(b.ids) || {}).k].filter(Boolean) : [], 1); }));
+    const count = (r, ids, k, m) => { used[r.id] = (used[r.id] || 0) + k; recent.push(r.id); const g = isMain(m) && groupOf(ids); eaten(ids, g ? [g.k] : [], k); };
     days.forEach(d => {
-      const age0 = (ageAt(d) || { m: 6 }).m, s0 = season(parseISO(d));
-      wantMeals(d).concat(MEAL_KEYS.filter(m => slotOf(d, m) && !wantMeals(d).includes(m))).sort((a, b) => mealOrd(a) - mealOrd(b)).forEach(m => {
+      const age0 = (ageAt(d) || { m: 6 }).m, s0 = season(parseISO(d)), want = wantMeals(d);
+      want.concat(MEAL_KEYS.filter(m => slotOf(d, m) && !want.includes(m))).sort((a, b) => mealOrd(a) - mealOrd(b)).forEach(m => {
         const mine = recipeById(slotOf(d, m));
         if (mine) {
           const nm = recipeNeeds(mine, known);
@@ -2110,27 +2334,39 @@
           && !manualNew.some(x => x !== d && Math.abs(daysBetween(parseISO(x), parseISO(d))) < NEW_EVERY);
         const cats = m === "merenda" ? ["merenda"].concat(age0 >= 8 ? ["colazione"] : []) : ["pappa", "famiglia", "pezzi"];
         // gruppi (carne, pesce…) già presenti negli altri pasti della giornata e del giorno dopo, dove andrà la seconda dose
-        const near = new Set([d, nextDay(d)].flatMap(dd => mainMeals(dd).map(mm => { const x = recipeById(slotOf(dd, mm)), g = x && groupOf(recipeNeeds(x, known).ids); return g && g.k; })).filter(Boolean));
+        const here = isMain(m) ? dayGroups(d, m) : [], near = new Set(here.concat(isMain(m) ? dayGroups(nextDay(d)) : [])), rest = MEAL_KEYS.filter(x => x !== m).map(x => mealBase(d, x)).filter(Boolean).flatMap(x => x.ids);
+        const final = isMain(m) && !["pranzo", "cena"].some(x => x !== m && want.includes(x) && !slotOf(d, x));   // l'ultimo pasto da decidere in quel giorno
         let best = null;
         recipesForAge(age0).filter(r => cats.includes(r.cat)).forEach(r => {
           const f = recipeFit(r, known);
           if (f.fit === "no" || (f.fit === "nuovo" && !canNew)) return;
-          let sc = hashNum(seed + d + m + r.id) * 2.5;
+          let sc = hashNum(seed + d + m + r.id) * 3.5;
+          const dn = canKeep(r) ? 2 : 1;
           if (f.fit === "nuovo") {
             // nei giorni del cibo nuovo, meglio una pappa semplice con il nuovo cibo ben riconoscibile
             const cat = foodById(f.fresh[0]).cat;
             sc += 10 - f.ids.length + (cat === "verdura" ? 2 : cat === "cereali" ? 1 : cat === "proteine" && known.size >= 4 ? 1.5 : 0);
             if (known.size < 8 && FIRST_FOODS.includes(f.fresh[0])) sc += 3;
+            if (soon.has(f.fresh[0])) sc += 5;
           }
           if (r.seasons.length) sc += r.seasons.includes(s0) ? 2 : -6;
           sc -= 4 * (used[r.id] || 0);
           if (recent.slice(-3).includes(r.id)) sc -= 6;
           f.al.forEach(a => { sc += !alWeek[a] ? 2 : alWeek[a] >= 2 ? -2 : 0; });
           if (age0 >= 8 && ["pezzi", "famiglia"].includes(r.cat)) sc += 1;
-          if (m !== "merenda") {
-            const g = groupOf(f.ids), dn = canKeep(r) ? 2 : 1;
-            if (g) { const room = Math.max(1, Math.round(g.max * mains / 14)) - (grp[g.k] || 0) - dn; sc += room >= 0 ? 4 : room * 3; if (near.has(g.k)) sc -= 5; }
+          // frequenze dei singoli cibi, varietà di verdure e frutta, una verdura ricca di vitamina A nella giornata
+          f.ids.forEach(id => {
+            if (Nutri.LIMIT[id] && (cnt[id] || 0) + dn > Nutri.LIMIT[id]) sc -= 4;
+            if (Nutri.isVeg(id) || Nutri.isFruit(id)) sc += !cnt[id] ? 0.7 : cnt[id] > 2 ? -0.7 : 0;
+            if (Nutri.LEAF.includes(id) && rest.some(x => Nutri.LEAF.includes(x))) sc -= 6;
+          });
+          if (f.ids.some(id => Nutri.VITA.includes(id)) && !rest.some(id => Nutri.VITA.includes(id))) sc += 1.5;
+          if (isMain(m)) {
+            const g = groupOf(f.ids);
+            if (g) { const c = grp[g.k] || 0, room = top(g) - c - dn; sc += room >= 0 ? 4 : room * 3; if (c < low(g)) sc += 2; if (near.has(g.k)) sc -= here.includes(g.k) ? 7 : 4; }
             else if (age0 >= 7) sc -= 3;   // dai 7 mesi una pappa completa ha anche una fonte di proteine e ferro
+            // carne, pesce o uovo ogni giorno (OMS)
+            if (age0 >= 7 && final && !here.some(k => ANIMAL.includes(k))) sc += g && ANIMAL.includes(g.k) ? 5 : -4;
           }
           if (!best || sc > best.sc) best = { r, f, sc };
         });
@@ -2144,38 +2380,231 @@
         count(best.r, best.f.ids, second ? 2 : 1, m);
       });
     });
-    S.set("plan", plan);
-    return { n, cooked, empty, fresh, moved: moved && from > t, from };
+    return { n, cooked, empty, fresh };
   }
 
+  /* ---------------- Pagina «Nido»: foto del menu, controllo, giorni, chiusure ----------------
+     ui.nido = lavoro in corso, non ancora salvato: { busy, pct, msg } mentre legge; { weeks, blocks, month } da controllare. */
+  const cleanDay = x => ({ p: (x.p || x.pranzo || []).slice(0, 9), m: (x.m || x.merenda || []).slice(0, 6), x: x.x || x.closed ? 1 : 0 });
+  const emptyWeek = () => ({ days: NIDO_D.map(() => ({ p: [], m: [], x: 0 })) });
+  // Calendario con le date: «lunedì 11» diventa la data vera. Il mese è quello scritto sul foglio, altrimenti il più vicino in cui l'11 è lunedì
+  function mondayFor(day, month) {
+    const t = today0(), opts = Array.from({ length: 8 }, (_, i) => new Date(t.getFullYear(), t.getMonth() - 2 + i, day)).filter(d => d.getDay() === 1), base = d => (day < 1 ? addDays(d, 7).getMonth() : d.getMonth());
+    const named = month != null ? opts.filter(d => base(d) === month) : [];
+    const pickD = (named.length ? named : opts).sort((a, b) => Math.abs(daysBetween(t, a) - 10) - Math.abs(daysBetween(t, b) - 10))[0];
+    return pickD ? iso(pickD) : null;
+  }
+  async function readNido(files) {
+    const old = ui.nido && ui.nido.weeks ? ui.nido : null, job = ui.nido = { busy: true, pct: 0, msg: "Preparo la foto" }, kid = activeKid, out = { weeks: [], blocks: [], month: null };
+    const show = (p, m) => { job.pct = p; if (m) job.msg = m; const b = document.getElementById("ndBar"), l = document.getElementById("ndMsg"); if (b) b.style.width = Math.round(p * 100) + "%"; if (l) l.textContent = job.msg; };
+    render(true); window.scrollTo(0, 0);
+    let err = null;
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const o = { onProgress: (p, m) => show((i + p) / files.length, m), stopped: () => ui.nido !== job };
+        // foglio fotografato di lato o al contrario: se si leggono poche parole si riprova girando la foto
+        let best = null;
+        for (const turn of [0, 1, 3, 2]) {
+          const w = await Nido.words(files[i], Object.assign({ turn }, o)), l = Nido.layout(w.words, w.W, w.H), good = w.words.filter(x => /[a-zà-ù]{4}/i.test(x.t) && x.c > 60).length;
+          if (ui.nido !== job) return;
+          if (!best || l.weeks.length > best.l.weeks.length || (l.weeks.length === best.l.weeks.length && good > best.good)) best = { l, good };
+          if (best.l.weeks.length || best.good >= 25) break;
+          show((i + 0.05) / files.length, "Riprovo girando la foto");
+        }
+        best.l.weeks.forEach(w => out.weeks.push({ mon: w.date != null ? mondayFor(w.date, best.l.month) : null, days: w.days.map(cleanDay) }));
+        (best.l.blocks || []).forEach(b => out.blocks.push(b));
+      }
+    } catch (e) { err = e; }
+    if (ui.nido !== job || kid !== activeKid) return;
+    if (!out.weeks.length && !out.blocks.length) {
+      ui.nido = old || { fail: err && err.message === "rete" ? "Per leggere la prima foto serve la connessione: poi funziona anche senza. Riprova tra poco." : err ? "Non riesco ad aprire questa foto: prova con un'altra, oppure con uno screenshot." : "Non ho trovato un menu in questa foto. Riprova più da vicino, con il foglio dritto e ben illuminato." };
+    } else {
+      ui.nido = { weeks: (old ? old.weeks : []).concat(out.weeks), blocks: (old ? old.blocks || [] : []).concat(out.blocks) };
+      if (!ui.nido.weeks.length) ui.nido.weeks.push(emptyWeek());
+    }
+    if (parseRoute().view === "nido") { render(false); if (ui.nido.weeks) toast("Letto! Controlla che sia tutto giusto 👀"); } else toast(ui.nido.weeks ? "Il menu del nido è pronto da controllare" : "Non ho letto il menu del nido");
+  }
+  const nidoPick = (label, cls, extra) => `<label class="btn ${cls || ""}" style="cursor:pointer">${label}<input type="file" accept="image/*" ${extra || "multiple"} data-act="nido-photo" hidden></label>`;
+  // Un piatto non riconosciuto è segnato: forse la foto è stata letta male
+  const NOFOOD = /acqua|\bthe\b|\bte\b|tisana|camomilla|brodo/;
+  const dishHtml = t => { const x = Nido.dish(t); return x.ids.length || x.tags.length || NOFOOD.test(normTxt(t)) ? esc(t) : `<u class="nd-q">${esc(t)}</u>`; };
+  function nidoGrid(weeks, draft) {
+    const now = draft || !nidoOn() ? -1 : nidoIndex(iso(mondayOf(weekStart())));
+    return weeks.map((w, i) => `<details class="group nd-week" data-nd="${i}"${draft || i === now || (now < 0 && !i) ? " open" : ""}><summary><span>${w.mon ? "Dal " + fmt(parseISO(w.mon), { day: "numeric", month: "long" }) : "Settimana " + (i + 1)}${i === now ? ` <span class="tag green">${weekStart() > today0() ? "la prossima" : "questa"}</span>` : ""}</span></summary>
+      ${w.days.map((x, k) => { const n = nidoMeal(x.p || [], "pranzo"), al = nidoAlerts(nidoMeal((x.p || []).concat(x.m || []), "pranzo")), bad = al.reac.length || al.news.some(v => v.al);
+        return `<button class="nd-day" data-act="nido-edit" data-w="${i}" data-k="${k}"><b class="nd-d">${NIDO_D[k].slice(0, 3)}</b><span class="grow">${x.x ? `<span class="muted">Chiuso</span>` : (x.p || []).length ? x.p.map(dishHtml).join(" · ") : `<span class="muted">＋ Scrivi il pranzo</span>`}${(x.m || []).length ? `<small>🍎 ${x.m.map(dishHtml).join(" · ")}</small>` : ""}</span>${bad ? `<span aria-label="Da controllare">⚠️</span>` : n.ids.length ? `<span class="nd-g" aria-hidden="true">${n.groups.map(g => GROUPS.find(y => y.k === g).e).join("")}</span>` : ""}</button>`; }).join("")}
+      ${draft ? `<button class="nd-del" data-act="nido-week-del" data-w="${i}">Togli questa settimana</button>` : ""}</details>`).join("");
+  }
+  function viewNido() {
+    const u = ui.nido || {}, ws = nidoWeeks(), c = nido.cfg || {}, ro = isRO();
+    if (u.busy) return `<div class="card center"><div class="big-emoji" style="margin:0 auto 10px">🔎</div><h3>Leggo il menu del nido…</h3><div class="nd-bar"><i id="ndBar" style="width:${Math.round(u.pct * 100)}%"></i></div><p class="small muted" id="ndMsg">${esc(u.msg)}</p>
+      <p class="small muted">Di solito basta meno di un minuto. La foto resta su questo telefono: non viene inviata a nessuno.</p><button class="btn ghost small" data-act="nido-stop">Annulla</button></div>`;
+    if (u.weeks) {
+      const q = u.weeks.flatMap(w => w.days.flatMap(x => (x.p || []).concat(x.m || []))).filter(t => /nd-q/.test(dishHtml(t))).length, left = (u.blocks || []).filter(b => b.length);
+      return `<div class="card tint-green"><div class="card-kicker">👀 Controlla il menu</div><p class="small" style="margin:0">Tocca un giorno per correggerlo o completarlo.${q ? ` <b>${plural(q, "piatto sottolineato", "piatti sottolineati")}</b>: non l${q === 1 ? "'ho riconosciuto" : "i ho riconosciuti"}, forse c'è un errore di lettura.` : ""}</p></div>
+        ${left.length ? `<div class="card"><div class="card-kicker">🧩 Piatti da mettere al loro posto</div><p class="small muted" style="margin:0 0 8px">Ho letto i piatti ma non la tabella. Scegli il giorno di ogni gruppo${left.length >= 5 ? ", oppure mettili in fila da lunedì a venerdì nell'ordine in cui li ho letti" : ""}.</p>
+          ${left.length >= 5 ? `<button class="btn ghost small" data-act="nido-blocks">↧ Mettili in ordine</button>` : ""}
+          ${u.blocks.map((b, i) => (b.length ? `<div class="nd-block"><span class="grow small">${b.map(esc).join(" · ")}</span><select data-nblock="${i}" aria-label="Giorno di questi piatti"><option value="">Giorno…</option>${u.weeks.concat(u.weeks.length < 6 ? [null] : []).map((w, wi) => NIDO_D.map((n, k) => `<option value="${wi}|${k}">Sett. ${wi + 1}, ${n.toLowerCase()}</option>`).join("")).join("")}<option value="x">Non è un pasto</option></select></div>` : "")).join("")}</div>` : ""}
+        ${nidoGrid(u.weeks, true)}
+        <div class="btn-row" style="margin:0 0 12px"><button class="btn ghost small" data-act="nido-week-add">＋ Settimana</button>${nidoPick("📷 Altra foto", "ghost small")}</div>
+        <div class="btn-row"><button class="btn" data-act="nido-save" style="flex:1">✅ Salva il menu</button><button class="btn ghost" data-act="nido-stop">Butta via</button></div>
+        <p class="small muted center">${ws.length ? "Il menu di prima verrà sostituito." : "Potrai sempre correggerlo."}</p>`;
+    }
+    const fail = u.fail ? `<div class="note small">😕 ${esc(u.fail)}</div>` : "";
+    if (!ws.length) return `<div class="card"><div class="big-emoji">🏫</div><h2 style="margin:8px 0 6px">Il menu del nido</h2>
+        <p>Fotografa il menu della mensa: l'app lo legge, riconosce i cibi e propone per casa le pappe che <b>completano</b> quello che ${name()} mangia al nido, senza ripetere e senza dimenticare niente.</p>
+        ${fail}${ro ? "" : `<div class="btn-row">${nidoPick("📷 Fotografa il menu", "", `capture="environment"`)}${nidoPick("🖼️ Scegli una foto", "ghost")}</div>
+        <div class="btn-row" style="margin-top:8px"><button class="btn ghost small" data-act="nido-paste">📋 Incolla il testo</button><button class="btn ghost small" data-act="nido-hand">✍️ Scrivilo a mano</button></div>`}
+        <ul class="small muted nd-tips"><li>Foglio disteso, dritto, senza ombre: inquadra solo la tabella.</li><li>Più pagine? Puoi scegliere più foto insieme.</li><li>È un PDF o un messaggio? Fai uno screenshot e sceglilo dalle foto.</li><li>La foto non esce dal telefono e non viene salvata. La prima volta si scaricano circa 6 MB.</li></ul></div>`;
+    const t = iso(today0()), loop = ws.filter(w => !w.mon).length, cur = nidoIndex(iso(mondayOf(weekStart()))), days = Array.from({ length: 28 }, (_, i) => iso(addDays(today0(), i))), news = new Map(), reac = [];
+    days.forEach(d => MEAL_KEYS.forEach(m => { const n = nidoAt(d, m); if (!n) return; const al = nidoAlerts(n); al.news.forEach(x => { if (!news.has(x.id)) news.set(x.id, Object.assign({ d }, x)); }); al.reac.forEach(x => reac.push([d, x])); }));
+    const list = [...news.values()].sort((a, b) => (b.al ? 1 : 0) - (a.al ? 1 : 0) || a.d.localeCompare(b.d)), offs = nidoOffs().filter(([, b]) => b >= t), when = d => fmt(parseISO(d), { weekday: "short", day: "numeric", month: "short" });
+    const nextOff = days.concat(Array.from({ length: 40 }, (_, i) => iso(addDays(today0(), 28 + i)))).filter(d => festa(d) && parseISO(d).getDay() % 6).slice(0, 2);
+    const tog = (act, v, l, on) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}" aria-pressed="${on ? "true" : "false"}">${l}</button>`;
+    return `${fail}
+      ${reac.length ? `<div class="note danger">⛔ <b>Avvisate il nido.</b> Nel menu ci sono cibi che hanno dato una reazione: ${[...new Set(reac.map(([d, x]) => esc(x) + " (" + when(d) + ")"))].slice(0, 5).join(", ")}.</div>` : ""}
+      ${cur < 0 && !loop ? `<div class="note small">📆 Per ${weekStart() > today0() ? "la prossima settimana" : "questa settimana"} non c'è un menu: aggiungi la foto del nuovo mese.</div>` : ""}
+      ${ro ? "" : `<div class="btn-row" style="margin:0 0 12px"><button class="btn" data-act="nido-plan" style="flex:1">✨ Proponi le pappe di casa</button></div>`}
+      <div class="card"><div class="card-kicker">🗓️ Quando va al nido</div>
+        <div class="chips wrap nd-chips">${NIDO_D.map((n, i) => tog("nido-day", i + 1, n.slice(0, 3), c.days.includes(i + 1))).join("")}</div>
+        <div class="field"><span>Che cosa mangia lì</span></div><div class="chips wrap nd-chips">${tog("nido-meal", "pranzo", "☀️ Pranzo", c.meals.includes("pranzo"))}${tog("nido-meal", "merenda", "🍎 Merenda", c.meals.includes("merenda"))}</div>
+        ${loop > 1 ? `<div class="field"><span>${weekStart() > today0() ? "La prossima settimana" : "Questa settimana"} al nido è la</span></div><div class="chips wrap nd-chips">${ws.map((w, i) => (w.mon ? "" : tog("nido-first", i, i + 1 + "ª", i === cur))).join("")}</div>` : ""}
+        <label class="field"><span>Va al nido dal</span><input type="date" data-change="nidoFrom" value="${esc(c.from)}"></label>
+        ${mealsOn(t) === 1 && (ageAt(t) || { m: 0 }).m >= 7 ? `<div class="note small">Avete scelto «solo pranzo»: per avere le proposte della cena attivatela in <button class="link-btn" data-act="plan-opts">Come organizzate le pappe</button>.</div>` : ""}</div>
+      ${list.length ? `<div class="card"><div class="card-kicker">🥄 Da provare prima a casa</div><p class="small" style="margin:0 0 8px">Sono nel menu del nido e ${name()} non li ha ancora assaggiati. I cibi nuovi, soprattutto gli allergeni, si provano a casa: fino ad allora chiedi al nido un'alternativa.</p>
+        <div>${list.slice(0, 14).map(x => `<span class="tag${x.al ? " al" : ""}">${x.al ? "⚠️ " : ""}${esc(x.n.replace(/\s*\(.*\)/, ""))} · ${when(x.d)}</span>`).join("")}</div>
+        <p class="small muted" style="margin:8px 0 0">La proposta della settimana li mette per primi fra i cibi nuovi. Gli allergeni si introducono dal <a href="#/allergeni">percorso allergeni</a>.</p></div>` : ""}
+      <div class="section-title"><h2>Il menu</h2><span class="small muted">tocca un giorno per correggerlo</span></div>
+      ${nidoGrid(ws, false)}
+      <div class="card"><div class="card-kicker">🏠 Giorni a casa</div>
+        ${offs.map(([a, b]) => `<div class="shop-row"><span class="grow">${a === b ? when(a) : when(a) + " – " + when(b)}</span><button class="shop-del" data-act="nido-off-del" data-d="${a}" aria-label="Togli">✕</button></div>`).join("")}
+        <p class="small muted" style="margin:0 0 8px">Chiusure, vacanze, malattia: in quei giorni l'app propone anche il pranzo. Le feste nazionali ci sono già${nextOff.length ? " (" + nextOff.map(d => festa(d) + ", " + fmt(parseISO(d), { day: "numeric", month: "short" })).join("; ") + ")" : ""}.</p>
+        ${ro ? "" : `<button class="btn ghost small" data-act="nido-off-add">＋ Aggiungi un periodo</button>`}</div>
+      ${ro ? "" : `<div class="btn-row">${nidoPick("📷 Nuovo menu", "ghost small")}<button class="btn ghost small" data-act="nido-hand">✍️ Modifica o aggiungi settimane</button><button class="btn danger small" data-act="nido-del">Togli il nido</button></div>`}`;
+  }
+  // Correzione di un giorno: un piatto per riga, con i cibi riconosciuti sotto mentre si scrive
+  function openNidoEdit(w, k) {
+    const draft = !!(ui.nido && ui.nido.weeks), x = (draft ? ui.nido.weeks : nidoWeeks())[w].days[k];
+    openSheet(`<h2>🏫 ${NIDO_D[k]}, settimana ${w + 1}</h2><form id="nidoDayForm" data-w="${w}" data-k="${k}">
+      <label class="field"><span>Pranzo (un piatto per riga)</span><textarea name="p" rows="5" placeholder="Pasta al pomodoro&#10;Platessa al forno&#10;Carote">${esc((x.p || []).join("\n"))}</textarea></label>
+      <label class="field"><span>Frutta e merenda</span><textarea name="m" rows="2" placeholder="Yogurt">${esc((x.m || []).join("\n"))}</textarea></label>
+      <div class="note small" id="ndFound"></div>
+      <label class="nd-check"><input type="checkbox" name="x" ${x.x ? "checked" : ""}> <span>Quel giorno il nido è chiuso</span></label>
+      <div class="btn-row"><button class="btn" type="submit" style="flex:1">Salva</button><button class="btn ghost" type="button" data-act="close">Annulla</button></div></form>`);
+    const f = sheet.querySelector("#nidoDayForm"), out = sheet.querySelector("#ndFound");
+    const upd = () => { const n = nidoMeal(rowsOf(f.p.value).concat(rowsOf(f.m.value)), "pranzo"); out.innerHTML = n.ids.length ? "Riconosco: <b>" + n.ids.map(id => esc(n.gen[id] || foodName(id).toLowerCase())).join(", ") + "</b>" : "Scrivi i piatti: riconosco da solo i cibi."; };
+    f.addEventListener("input", upd); upd();
+  }
+  const rowsOf = v => String(v || "").split(/\n+/).map(s => s.trim().slice(0, 90)).filter(Boolean);
+  // Tocco su un pasto del nido nella settimana
+  function openNidoSlot(d, m) {
+    const n = nidoAt(d, m), log = eatenLog(d, m), al = n && nidoAlerts(n), past = d <= iso(today0()), x = nidoDay(d);
+    if (!n) return;
+    const row = (act, e, t, sub, extra) => `<button class="food" data-act="${act}" data-d="${d}" data-m="${m}"${extra || ""}><span class="st">${e}</span><span class="grow">${t}${sub ? `<br><span class="small muted">${sub}</span>` : ""}</span></button>`;
+    openSheet(`<h2>🏫 ${m === "pranzo" ? "Pranzo" : "Merenda"} al nido</h2><p class="small muted" style="margin-top:-6px">${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}${x.i >= 0 ? " · settimana " + (x.i + 1) + " del menu" : ""}</p>
+      ${al.reac.length ? `<div class="note danger">⛔ <b>${esc(cap(al.reac.join(", ")))}</b>: ha avuto una reazione. Avvisate il nido.</div>` : ""}
+      ${al.news.length ? `<div class="note small">🥄 Mai provat${al.news.length === 1 ? "o" : "i"} a casa: <b>${esc(al.news.map(v => v.n.replace(/\s*\(.*\)/, "")).join(", ").toLowerCase())}</b>. Meglio il primo assaggio a casa: chiedi al nido un'alternativa.</div>` : ""}
+      ${n.unknown ? `<div class="note small">Per questo giorno non c'è ancora il menu.</div>` : `<div class="ev-meal">${n.dishes.map(v => `<span>• ${esc(v.t)}</span>`).join("")}${m === "pranzo" ? `<div>${partChips(n)}</div>` : ""}</div>`}
+      <div class="card" style="padding:0;overflow:hidden">
+        ${past && !n.unknown ? (log ? row("log-edit", "✅", "Già segnato nel diario", "Tocca per modificarlo", ` data-id="${esc(log.id)}"`) : row("nido-eat", "✅", "Segna nel diario", "Con i cibi già compilati: correggi in base a quello che ti dicono al nido")) : ""}
+        ${x.i >= 0 ? row("nido-edit", "✏️", "Correggi il menu", "", ` data-w="${x.i}" data-k="${x.wd}"`) : `<a class="food" href="#/nido"><span class="st">📷</span><span class="grow">Aggiungi il menu</span></a>`}
+        ${row("nido-off", "🏠", "Quel giorno resta a casa", "Malattia, chiusura, vacanza: il pranzo torna fra le proposte")}
+      </div><button class="btn ghost block" data-act="close" style="margin-top:10px">Chiudi</button>`);
+  }
+  function openNidoOff() {
+    const t = iso(today0());
+    openSheet(`<h2>🏠 Giorni a casa</h2><form id="nidoOffForm"><div class="nd-two"><label class="field"><span>Dal</span><input type="date" name="a" value="${t}" required></label><label class="field"><span>Al (compreso)</span><input type="date" name="b" value="${t}" required></label></div>
+      <div class="btn-row"><button class="btn" type="submit" style="flex:1">Salva</button><button class="btn ghost" type="button" data-act="close">Annulla</button></div></form>`);
+  }
+  function openNidoPaste() {
+    openSheet(`<h2>📋 Incolla il menu</h2><form id="nidoTextForm"><p class="small muted">Copia il testo dal messaggio o dal PDF. Va bene così: «Lunedì: pasta al pomodoro, platessa, carote. Merenda: yogurt». Più settimane: scrivi «Settimana 2» prima del lunedì.</p>
+      <label class="field"><span>Menu</span><textarea name="t" rows="9" required placeholder="Lunedì: pasta al pomodoro, platessa, carote&#10;Martedì: …"></textarea></label>
+      <div class="btn-row"><button class="btn" type="submit" style="flex:1">Leggi</button><button class="btn ghost" type="button" data-act="close">Annulla</button></div></form>`);
+  }
+  // Salva il menu controllato; la prima volta parte da qui anche l'organizzazione (tutti i giorni, pranzo e merenda se c'è)
+  function saveNidoDraft() {
+    const ws = ui.nido.weeks.filter(w => w.days.some(x => (x.p || []).length || x.x)).slice(0, 8);
+    if (!ws.length) return false;
+    const patch = {}, mon = iso(mondayOf(weekStart())), snack = ws.some(w => w.days.some(x => (x.m || []).length));
+    nidoKeys().forEach(k => { patch[k] = null; });
+    ws.forEach((w, i) => { patch["w" + (i + 1)] = w.mon ? { days: w.days, mon: w.mon } : { days: w.days }; });
+    const c = nido.cfg || { days: [1, 2, 3, 4, 5], meals: snack ? ["pranzo", "merenda"] : ["pranzo"], from: iso(today0()), first: 0 };
+    patch.cfg = Object.assign({}, c, { on: 1 }, nido.cfg && nidoWeeks().length === ws.length ? {} : { anchor: mon, first: 0 });
+    saveNido(patch); ui.nido = null;
+    return true;
+  }
+  const saveCfg = o => saveNido({ cfg: Object.assign({}, nido.cfg, o) });
+  // Azioni della pagina Nido (chiamate dal gestore dei tocchi)
+  function nidoAction(act, t) {
+    const v = t.dataset.v, u = ui.nido, c = nido.cfg;
+    const flip = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : list.concat(x).sort());
+    switch (act) {
+      case "nido-stop": if (u && u.weeks && !confirm("Buttare via il menu che stai controllando?")) return; ui.nido = null; break;
+      case "nido-hand": ui.nido = { weeks: nidoWeeks().length ? JSON.parse(JSON.stringify(nidoWeeks())) : [emptyWeek()], blocks: [] }; break;
+      case "nido-paste": openNidoPaste(); return;
+      case "nido-week-add": u.weeks.push(emptyWeek()); break;
+      case "nido-week-del": if (u.weeks[t.dataset.w].days.some(x => x.p.length) && !confirm("Togliere la settimana " + (Number(t.dataset.w) + 1) + "?")) return; u.weeks.splice(Number(t.dataset.w), 1); if (!u.weeks.length) u.weeks.push(emptyWeek()); break;
+      case "nido-blocks": {
+        const list = u.blocks.filter(b => b.length); let i = 0;
+        while (i < list.length) { const w = Math.floor(i / 5); while (u.weeks.length <= w) u.weeks.push(emptyWeek()); u.weeks[w].days[i % 5] = splitBlock(list[i]); i++; }
+        u.blocks = []; break;
+      }
+      case "nido-save": if (!saveNidoDraft()) { toast("Scrivi almeno un giorno"); return; } render(false); toast("Menu del nido salvato 🏫"); return;
+      case "nido-day": { const days = flip(c.days, Number(v)); if (!days.length) { toast("Serve almeno un giorno"); return; } saveCfg({ days }); break; }
+      case "nido-meal": { const meals = MEAL_KEYS.filter(m => flip(c.meals, v).includes(m)); if (!meals.length) { toast("Serve almeno un pasto"); return; } saveCfg({ meals }); break; }
+      case "nido-first": saveCfg({ anchor: iso(mondayOf(weekStart())), first: nidoWeeks().map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0).indexOf(Number(v)) }); break;
+      case "nido-off": { const p = { ["off-" + t.dataset.d]: t.dataset.d }; closeSheet(); saveNido(p); toast("Quel giorno mangia a casa 🏠"); break; }
+      case "nido-off-del": saveNido({ ["off-" + t.dataset.d]: null }); break;
+      case "nido-off-add": openNidoOff(); return;
+      case "nido-del": {
+        if (!confirm("Togliere il menu del nido? Tutti i pasti torneranno a casa.")) return;
+        const p = { cfg: null }; Object.keys(nido).forEach(k => { p[k] = null; }); saveNido(p); ui.nido = null; toast("Fatto: tutti i pasti sono a casa"); break;
+      }
+      case "nido-plan": {
+        const res = autoPlan(); location.hash = "#/settimana";
+        toast(res.n ? "Proposte " + plural(res.n, "pappa", "pappe") + " per completare il nido ✨" : "Non c'era niente da proporre: la settimana è già piena"); return;
+      }
+    }
+    render(true);
+  }
+  // Un gruppo di piatti letto dal foglio: la frutta e lo yogurt in fondo sono la merenda solo se c'è scritto
+  function splitBlock(b) { const i = b.findIndex(t => /merenda|spuntino|meta mattina/.test(normTxt(t))); return { p: i < 0 ? b.slice() : b.slice(0, i), m: i < 0 ? [] : b.slice(i), x: 0 }; }
+
   /* --- Menu di oggi, nella pagina Oggi --- */
-  const eatenLog = (d, m) => { const id = slotOf(d, m); return id ? diaryAll().find(x => x.type === "pasto" && x.date === d && x.rec === id && x.slot === m) || null : null; };
+  const eatenLog = (d, m) => { const id = nidoAt(d, m) ? "nido" : slotOf(d, m); return id ? diaryAll().find(x => x.type === "pasto" && x.date === d && x.rec === id && x.slot === m) || null : null; };
   function todayMenuCard() {
     const t = iso(today0()), nx = nextDay(t);
     if (planFrom() > t) return "";
-    const rows = MEAL_KEYS.filter(m => slotOf(t, m)).map(m => {
+    const rows = MEAL_KEYS.filter(m => slotOf(t, m) || nidoAt(t, m)).map(m => {
+      const n = nidoAt(t, m);
+      if (n) {
+        const done = eatenLog(t, m);
+        return `<div class="tm-row${done ? " done" : ""}"><button class="tm-main" data-act="nido-slot" data-d="${t}" data-m="${m}"><span class="wk-e">🏫</span><span class="grow"><small>${mealLabel(m)} al nido</small><b>${n.unknown ? "Menu non inserito" : esc(n.t)}</b>${done ? `<small>Segnato nel diario</small>` : ""}</span></button>
+          ${done ? `<span class="tm-ok" aria-label="Segnato">✓</span>` : n.unknown ? "" : `<button class="btn ghost small" data-act="nido-eat" data-d="${t}" data-m="${m}">Mangiata</button>`}</div>`;
+      }
       const r = recipeById(slotOf(t, m));
       if (!r) return "";
       const src = leftSrc(t, m), sec = leftOf(t, m), done = eatenLog(t, m);
-      const sub = done ? "Segnata nel diario" : src ? "🥡 Seconda dose, già pronta: da finire oggi" : dosesAt(t, m) === 2 ? "👩‍🍳 Cucina 2 dosi" + (sec ? " · l'altra " + whenTxt(sec.d, sec.m) : "") : "👩‍🍳 Da cucinare";
-      return `<div class="tm-row${done ? " done" : ""}"><button class="tm-main" data-act="plan-open" data-d="${t}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${mealLabel(m)}</small><b>${esc(r.t)}</b><small>${sub}</small></span></button>
+      const sub = done ? "Segnata nel diario" : src ? "🥡 Seconda dose, già pronta: da finire oggi" : dosesAt(t, m) === 2 ? "👩‍🍳 Cucina 2 dosi" + (sec ? " · l'altra " + whenTxt(sec.d, sec.m) : "") : "👩‍🍳 Da cucinare", ex = done ? [] : extrasOf(t, m);
+      return `<div class="tm-row${done ? " done" : ""}"><button class="tm-main" data-act="plan-open" data-d="${t}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${mealLabel(m)}</small><b>${esc(r.t)}</b>${ex.length ? `<small class="tm-plus">＋ ${esc(ex.map(x => (x.id === "olio" ? "olio a crudo" : foodName(x.id).replace(/\s*[(/].*/, "").toLowerCase())).join(", "))}</small>` : ""}<small>${sub}</small></span></button>
         ${done ? `<span class="tm-ok" aria-label="Segnata">✓</span>` : `<button class="btn ghost small" data-act="plan-eat" data-d="${t}" data-m="${m}">Mangiata</button>`}</div>`;
     }).join("");
     const tomorrow = MEAL_KEYS.filter(m => slotOf(nx, m)), toCook = tomorrow.filter(m => dosesAt(nx, m)).map(m => recipeById(slotOf(nx, m)).t);
     const tip = !tomorrow.length ? "" : toCook.length ? "Domani cucini: " + toCook.join(" e ") + "." : "Domani non cucini: ci sono le seconde dosi già pronte.";
     return `<div class="card"><div class="section-title" style="margin:0 0 6px"><h2>🍽️ Menu di oggi</h2><a href="#/settimana">Settimana ›</a></div>
       ${rows || `<p class="small muted" style="margin:0 0 8px">Per oggi non c'è niente in programma.</p><a class="btn ghost small" href="#/settimana">✨ Prepara il menu della settimana</a>`}
+      ${rows ? dayChip(t) : ""}
       ${tip ? `<p class="small muted" style="margin:8px 0 0">${esc(tip)}</p>` : ""}</div>`;
   }
 
   /* --- Menu della settimana in PDF --- */
   function openMenuPdf() {
-    const o = ui.pdf = ui.pdf || { rec: true, shop: true };
+    const o = ui.pdf = ui.pdf || { eval: true, rec: true, shop: true };
     const row = (k, e, t, sub) => `<button class="food" data-act="pdf-opt" data-k="${k}"><span class="st">${e}</span><span class="grow">${t}<br><span class="small muted">${sub}</span></span><span class="ms-chk${o[k] ? " on" : ""}">${o[k] ? "✓" : ""}</span></button>`;
     const start = weekStart(), share = !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "menu.pdf", { type: "application/pdf" })] }));
     openSheet(`<h2>📄 Menu in PDF</h2>
       <p class="small muted" style="margin-top:-6px">Settimana ${fmt(start, { day: "numeric", month: "long" })} – ${fmt(addDays(start, 6), { day: "numeric", month: "long" })}. La prima pagina è il menu, da stampare o mandare a chi cucina.</p>
-      <div class="card" style="padding:0;overflow:hidden">${row("rec", "👩‍🍳", "Aggiungi le ricette", "Ingredienti già per le dosi che cucini e procedimento")}${row("shop", "🛒", "Aggiungi la lista della spesa", "Quantità sommate, divise per reparto")}</div>
+      <div class="card" style="padding:0;overflow:hidden">${row("eval", "⚖️", "Aggiungi la valutazione", "Frequenze, nutrienti e consigli della settimana")}${row("rec", "👩‍🍳", "Aggiungi le ricette", "Ingredienti già per le dosi che cucini e procedimento")}${row("shop", "🛒", "Aggiungi la lista della spesa", "Quantità sommate, divise per reparto")}</div>
       <div class="btn-row">${share ? `<button class="btn" data-act="pdf-menu" data-v="share" style="flex:1">📤 Condividi o stampa</button>` : ""}<button class="btn${share ? " ghost" : ""}" data-act="pdf-menu" data-v="save" style="flex:1">⬇️ Scarica</button></div>
       <button class="btn ghost block" data-act="close" style="margin-top:8px">Chiudi</button>`);
   }
@@ -2185,23 +2614,24 @@
     const d = PiccoloPdf({ title: title + " " + iso(start), footer: "Piccoli Passi · menu della settimana" });
     const C = { ink: "#3B2F2A", mute: "#7A6A62", main: "#B24A31", soft: "#FCE3D8", green: "#2F6B50", greenS: "#E2F0E8", cream: "#FBF1E8" };
     d.h1(title, fmt(start, { day: "numeric", month: "long" }) + " – " + fmt(addDays(start, 6), { day: "numeric", month: "long", year: "numeric" }));
-    const cols = ["pranzo"].concat(keys.some(k => slotOf(k, "merenda")) ? ["merenda"] : [], keys.some(k => slotOf(k, "cena")) || keys.some(k => mealsOn(k) === 2) ? ["cena"] : []);
+    const cols = ["pranzo"].concat(keys.some(k => slotOf(k, "merenda") || nidoAt(k, "merenda")) ? ["merenda"] : [], keys.some(k => slotOf(k, "cena")) || keys.some(k => mealsOn(k) === 2) ? ["cena"] : []);
     const dw = 62, cw = (d.inner - dw) / cols.length, x0 = d.M;
     d.rect(x0, d.y, d.inner, 20, { fill: C.main, r: 6 });
     cols.forEach((m, i) => d.text(plain(mealLabel(m)), x0 + dw + i * cw + 8, d.y + 14, { size: 10.5, bold: true, color: "#FFFFFF" }));
     d.y += 25;
     keys.forEach((k, ri) => {
       const cells = cols.map(m => {
-        const r = recipeById(slotOf(k, m));
+        const nd = nidoAt(k, m), r = recipeById(slotOf(k, m));
+        if (nd) return { t: d.wrap(nd.unknown ? "Menu non inserito" : nd.t, cw - 16, 9.5, false), soft: true, none: nd.unknown, tags: [["Al nido", "#E3EDF8", "#2F5C8A"]] };
         if (!r) return { t: [flagOf(k, m, "skip") || wantMeals(k).includes(m) ? "–" : m === "cena" ? "latte" : "–"], none: true, tags: [] };
-        const src = leftSrc(k, m), n = dosesAt(k, m), sec = leftOf(k, m), f = src ? null : recipeFit(r, knownBy(k, m)), tags = [];
+        const src = leftSrc(k, m), n = dosesAt(k, m), sec = leftOf(k, m), f = src ? null : recipeFit(r, knownBy(k, m)), tags = [], ex = canEval(k) ? extrasOf(k, m) : [];
         if (src) tags.push(["Seconda dose: da finire", C.greenS, C.green]);
         else if (n === 2) tags.push(["Cucina 2 dosi" + (sec ? (sec.d === k ? " (l'altra stasera)" : " (l'altra domani)") : ""), C.soft, C.main]);
         else tags.push(["Cucina 1 dose", C.soft, C.main]);
         if (f && f.fit === "nuovo" && k >= iso(today0())) tags.push(["Nuovo: " + foodName(f.fresh[0]).toLowerCase(), "#FDF1D3", "#8A6206"]);
-        return { t: d.wrap(r.t, cw - 16, 10.5, true), tags, sub: f ? [f.swap.length ? "con " + f.swap.map(foodName).join(", ").toLowerCase() : "", f.without.length ? "senza " + f.without.map(foodName).join(", ").toLowerCase() : ""].filter(Boolean).join(" · ") : "" };
+        return { t: d.wrap(r.t, cw - 16, 10.5, true), plus: ex.length ? d.wrap("+ " + ex.map(x => (x.id === "olio" ? "olio a crudo" : foodName(x.id).replace(/\s*[(/].*/, "").toLowerCase())).join(", "), cw - 16, 9, false) : [], tags, sub: f ? [f.swap.length ? "con " + f.swap.map(foodName).join(", ").toLowerCase() : "", f.without.length ? "senza " + f.without.map(foodName).join(", ").toLowerCase() : ""].filter(Boolean).join(" · ") : "" };
       });
-      const h = Math.max(46, ...cells.map(c => c.t.length * 13 + c.tags.length * 15 + (c.sub ? 11 : 0) + 14)), day = parseISO(k);
+      const h = Math.max(46, ...cells.map(c => c.t.length * 13 + (c.plus || []).length * 11 + c.tags.length * 15 + (c.sub ? 11 : 0) + 14)), day = parseISO(k);
       d.ensure(h + 4);
       d.rect(x0, d.y, d.inner, h, { fill: ri % 2 ? "#FFFFFF" : "#FFFAF5", stroke: "#EFE0D3", r: 6 });
       d.text(cap(fmt(day, { weekday: "short" })), x0 + dw / 2, d.y + h / 2 - 3, { size: 10, bold: true, color: C.main, align: "center" });
@@ -2210,7 +2640,8 @@
         const x = x0 + dw + i * cw;
         d.line(x, d.y + 6, x, d.y + h - 6, "#EFE0D3", 0.7);
         let y = d.y + 17;
-        c.t.forEach(s => { d.text(s, x + 8, y, { size: 10.5, bold: !c.none, color: c.none ? "#B5A79E" : C.ink }); y += 13; });
+        c.t.forEach(s => { d.text(s, x + 8, y, { size: c.soft ? 9.5 : 10.5, bold: !c.none && !c.soft, color: c.none ? "#B5A79E" : C.ink }); y += 13; });
+        (c.plus || []).forEach(s => { d.text(s, x + 8, y - 1, { size: 9, color: C.green }); y += 11; });
         if (c.sub) { d.text(c.sub, x + 8, y - 1, { size: 8.5, color: C.mute }); y += 11; }
         c.tags.forEach(([s, bg, fg]) => { d.pill(s, x + 7, y - 6, { fill: bg, color: fg }); y += 15; });
       });
@@ -2224,6 +2655,21 @@
       "Mangiala entro il giorno dopo. Scaldala bene fino a farla fumare, mescola e falla intiepidire prima di servirla.",
       "Si scalda una volta sola. Quello che resta nel piatto si butta: non torna in frigo."].forEach((s, i) => { d.text("•", x0 + 12, d.y + 34 + i * 15, { size: 9.5, color: C.green, bold: true }); d.text(s, x0 + 22, d.y + 34 + i * 15, { size: 9 }); });
     d.y += 92;
+    if (o.eval !== false) {
+      const w = evalWeek(keys);
+      if (w && w.mains >= 4) {
+        const mains = w.mains, lv = ["da rinforzare", "quasi", "bene"], col = [C.main, "#8A6206", C.green];
+        d.page(); d.h1("Valutazione della settimana", WEEK_LV[w.level][1] + ". " + plural(mains, "pasto principale", "pasti principali") + (nidoOn() ? ", nido compreso." : "."));
+        d.h2("Quante volte");
+        w.groups.forEach(g => { d.ensure(16); d.text(cap(g.n), d.M, d.y + 11, { size: 10.5 }); d.text(String(g.v), d.M + 120, d.y + 11, { size: 10.5, bold: true, color: g.ok ? C.main : C.green }); d.text("ideale " + (g.min === g.max ? g.min : g.min + "-" + g.max), d.M + 145, d.y + 11, { size: 9.5, color: C.mute }); d.y += 16; });
+        d.gap(6); d.h2("Nutrienti, media al giorno (latte compreso)");
+        w.nuts.forEach(x => { d.ensure(18); d.text(x.n, d.M, d.y + 11, { size: 10.5 }); d.rect(d.M + 120, d.y + 4, 200, 7, { fill: "#F0E3D8", r: 3 }); d.rect(d.M + 120, d.y + 4, Math.max(6, Math.min(200, 200 * x.r)), 7, { fill: col[x.lv], r: 3 }); d.text(lv[x.lv], d.M + 332, d.y + 11, { size: 9.5, color: col[x.lv], bold: true }); d.y += 18; });
+        d.gap(6);
+        if (w.tips.length) { d.h2("Che cosa ritoccare"); w.tips.forEach(x => d.li(x.t, { size: 9.5 })); }
+        d.gap(4); d.p(IRON_NOTE + " " + VITD_NOTE, { size: 9, color: C.mute });
+        d.p("Stima con le porzioni consigliate per l'età. Varietà: linee guida OMS; frequenze: indicazioni italiane per i nidi; valori di riferimento: EFSA. Non sostituisce il pediatra.", { size: 8.5, color: C.mute });
+      }
+    }
     if (o.rec && cooks.length) {
       d.page(); d.h1("Le ricette", "Ingredienti già calcolati per le dosi che cucini. Niente sale né zucchero aggiunti.");
       const seen = new Map();
@@ -2239,7 +2685,7 @@
       });
     }
     if (o.shop && cooks.length) {
-      const items = Quantita.shop(cooks);
+      const items = Quantita.shop(cooks.concat(extraShop(keys)));
       d.page(); d.h1("Lista della spesa", "Per " + plural(cooks.length, "preparazione", "preparazioni") + ". Controlla prima cosa hai già in casa.");
       Quantita.DEPTS.forEach(([k, l]) => {
         const xs = items.filter(i => i.cat === k);
@@ -2283,11 +2729,14 @@
       ${todo.length ? depts.map(([l, list]) => `<div class="wk-sep shop-dept">${l}</div><div class="card" style="padding:4px 0">${list.map(row).join("")}</div>`).join("") : `<div class="empty"><b>🛒</b>La lista è vuota.${sync ? " È condivisa con la famiglia: quello che aggiungi lo vedono anche loro." : ""}</div>`}
       ${got.length ? `<div class="section-title"><h2>Presi</h2></div><div class="card" style="padding:4px 0">${got.map(row).join("")}</div>` : ""}`;
   }
+  // Frutta, verdura e altro da aggiungere ai pasti (＋): in lista come mezze porzioni intere («½ pera»)
+  const EXTRA_Q = { mela: "½ mela", pera: "½ pera", banana: "½ banana", kiwi: "1 kiwi", agrumi: "½ arancia", pesca: "½ pesca", albicocca: "2 albicocche", prugna: "1 prugna", patata: "½ patata", carota: "½ carota", zucchina: "½ zucchina", uovo: "½ uovo", ricotta: "30 g di ricotta", finocchio: "¼ finocchio" };
+  const extraShop = keys => keys.flatMap(d => MEAL_KEYS.flatMap(m => (canEval(d) ? extrasOf(d, m) : []))).filter(x => x.id !== "olio").map(x => ({ r: { ing: [EXTRA_Q[x.id] || foodName(x.id).replace(/\s*\(.*\)/, "")] }, f: 1 }));
   // Ingredienti di quello che si cucina da oggi in poi, con le quantità sommate per le dosi previste. Rifarlo aggiorna le quantità
   // invece di aggiungere doppioni (pk = settimana + articolo).
   function planIngredientsToShop() {
     const start = weekStart(), wk = iso(start), t = iso(today0());
-    const cooks = cookList(weekDays(start).filter(d => d >= t)), items = Quantita.shop(cooks), src = "Menu " + fmt(start, { day: "numeric", month: "short" }) + " – " + fmt(addDays(start, 6), { day: "numeric", month: "short" });
+    const cooks = cookList(weekDays(start).filter(d => d >= t)), items = Quantita.shop(cooks.concat(extraShop(weekDays(start).filter(d => d >= t)))), src = "Menu " + fmt(start, { day: "numeric", month: "short" }) + " – " + fmt(addDays(start, 6), { day: "numeric", month: "short" });
     let n = 0;
     const keep = new Set();
     items.forEach(it => {
@@ -2306,7 +2755,7 @@
   const TOUR = [
     { e: "🏠", t: "Oggi", d: "Ogni giorno: l'età e il mese che sta vivendo, il diario della giornata a portata di tocco, appuntamenti, promemoria e un consiglio, una ricetta e un gioco adatti a lui." },
     { e: "📅", t: "Diario", d: "Un calendario dove segnare pappe, poppate, nanne, pannolini, peso, febbre, prime volte e foto. In «Ricordi» trovi tutte le foto mese per mese, in «Andamento» sonno e poppate delle ultime settimane." },
-    { e: "🥣", t: "Pappa", d: "Ricette per lo svezzamento (anche con il Bimby), il menu della settimana (due dosi alla volta, con lista della spesa e PDF da stampare), «Può mangiarlo?», la guida, i cibi provati e gli allergeni." },
+    { e: "🥣", t: "Pappa", d: "Ricette per lo svezzamento (anche con il Bimby), il menu della settimana (due dosi alla volta, con valutazione nutrizionale, spesa e PDF), il menu del nido letto da una foto, «Può mangiarlo?», la guida, i cibi provati e gli allergeni." },
     { e: "🩺", t: "Salute e Scopri", d: "Agenda, promemoria, curve di crescita e guide pratiche; poi giochi, tappe dello sviluppo, mese per mese, eventi e gli «Strumenti»: rumore bianco, dentini, liste pronte, scheda per i nonni, riepilogo per il pediatra. In alto, sempre, la ricerca 🔎 e le emergenze." },
     { e: "👨‍👩‍👧", t: "Con la famiglia", d: "Dall'ingranaggio in alto (Impostazioni) puoi condividere tutto con il partner (o in sola lettura con i nonni): i dati partono cifrati e restano solo vostri." }
   ];
@@ -3115,7 +3564,7 @@
     const row = ({ f, v }) => {
       const fd = f.id && foodById(f.id), tried = f.id && foods[f.id];
       return `<details class="ce"${q && list.length < 3 ? " open" : ""}><summary><span class="st">${f.e}</span><span class="grow"><b>${esc(f.n)}</b>${v === "no" ? `<small>${fromTxt(f.from)}</small>` : ""}</span><span class="tag ${CE_TXT[v][2]}">${CE_TXT[v][0]} ${CE_TXT[v][1]}</span></summary>
-        <div class="ce-body"><p><b>${v === "no" ? "Quando e come:" : "Come darlo:"}</b> ${esc(f.how)}</p>${f.why ? `<p class="muted">${esc(f.why)}</p>` : ""}
+        <div class="ce-body"><p><b>${v === "no" ? "Quando e come:" : "Come darlo:"}</b> ${esc(f.how)}</p>${f.why ? `<p class="muted">${esc(f.why)}</p>` : ""}${fd && fd.id && v !== "no" && ageM() >= 6 ? `<p>🗓️ ${freqNote(fd.id)}</p>` : ""}
           ${fd && fd.al ? `<span class="tag al">${ALLERGENS[fd.al].e} allergene: ${esc(ALLERGENS[fd.al].n.toLowerCase())}</span>` : ""}
           ${tried ? `<span class="tag ${tried.r === "reaz" ? "warn" : "green"}">${tried.r === "reaz" ? "⚠️ segnata una reazione: senti il pediatra" : "già provato " + dayPrep(parseISO(tried.date), "il") + fmt(parseISO(tried.date), { day: "numeric", month: "short" })}</span>` : fd && fd.id && v !== "no" ? `<button class="btn ghost small" data-act="food" data-id="${esc(f.id)}">Segna il primo assaggio</button>` : ""}</div></details>`;
     };
@@ -3388,8 +3837,8 @@
     d.h2("Se si soffoca");
     d.p(m < 12 ? "Se tossisce forte, incoraggialo a tossire e non mettere le dita in bocca. Se non respira, non piange o non tossisce: fai chiamare il 118 in vivavoce. A testa in giù sull'avambraccio, 5 colpi tra le scapole; poi a pancia in su, 5 compressioni al centro del petto. Alterna finché respira. Se perde conoscenza, segui le istruzioni del 118."
       : "Se tossisce forte, incoraggialo a tossire e non mettere le dita in bocca. Se non respira o non parla: fai chiamare il 118 in vivavoce. Piegato in avanti, 5 colpi tra le scapole; poi 5 spinte sopra l'ombelico, verso l'alto. Alterna finché respira. Se perde conoscenza, segui le istruzioni del 118.");
-    const t = iso(today0()), tm = iso(addDays(today0(), 1)), menu = [[t, "Oggi"], [tm, "Domani"]].map(([k, l]) => [l, MEAL_KEYS.map(x => [x, recipeById(slotOf(k, x)), leftSrc(k, x)]).filter(x => x[1])]).filter(x => x[1].length);
-    if (menu.length) { d.h2("Menu"); menu.forEach(([l, xs]) => d.kv(l, xs.map(([x, r, src]) => cap(x) + ": " + r.t + (src ? " (già pronta in frigo: scaldala bene, una volta sola)" : "")).join("\n"))); }
+    const t = iso(today0()), tm = iso(addDays(today0(), 1)), menu = [[t, "Oggi"], [tm, "Domani"]].map(([k, l]) => [l, MEAL_KEYS.map(x => [x, nidoAt(k, x) ? { t: "al nido" + (nidoAt(k, x).unknown ? "" : " (" + nidoAt(k, x).t + ")") } : recipeById(slotOf(k, x)), leftSrc(k, x), nidoAt(k, x) ? [] : extrasOf(k, x)]).filter(x => x[1])]).filter(x => x[1].length);
+    if (menu.length) { d.h2("Menu"); menu.forEach(([l, xs]) => d.kv(l, xs.map(([x, r, src, ex]) => cap(x) + ": " + r.t + (ex.length ? " + " + ex.map(y => (y.id === "olio" ? "olio a crudo" : foodName(y.id).toLowerCase())).join(", ") : "") + (src ? " (già pronta in frigo: scaldala bene, una volta sola)" : "")).join("\n"))); }
     if (heads().length) {
       d.h2("Cosa può mangiare: cibi già provati");
       FOOD_CATS.forEach(ct => { const xs = FOODS.filter(f => f.cat === ct.id && foods[f.id] && foods[f.id].r !== "reaz"); if (xs.length) d.kv(ct.n, xs.map(f => f.n.toLowerCase() + (foods[f.id].r === "no" ? " (non gli piace)".replace("gli", settings.sex === "f" ? "le" : "gli") : "")).join(", ")); });
@@ -3406,7 +3855,7 @@
   const stripTags = h => String(h).replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " ").replace(/\s+/g, " ");
   function buildIndex() {
     const x = [], add = (g, e, t, sub, to, hay, set) => x.push({ g, e, t, sub, to, set, k: normTxt(g === "Sezioni" ? t + " " + hay : t), hay: normTxt(t + " " + (sub || "") + " " + (hay || "")) });
-    [["🗓️", "Menu della settimana", "Proposte, due dosi, PDF", "#/settimana", "piano pappe pranzo cena stampare"], ["🛒", "Lista della spesa", "", "#/spesa", "ingredienti comprare"], ["🦷", "Dentini", "", "#/strumenti/dentini", "denti gengive"], ["🎵", "Rumore bianco", "", "#/strumenti/rumore", "suoni nanna onde phon"],
+    [["🗓️", "Menu della settimana", "Proposte, due dosi, PDF", "#/settimana", "piano pappe pranzo cena stampare"], ["🏫", "Menu del nido", "Foto della mensa, giorni, chiusure", "#/nido", "asilo mensa scuola foto calendario pranzo merenda"], ["⚖️", "Valutazione della settimana", "Pasti, giornate, nutrienti", "#/settimana", "equilibrio nutrienti ferro oms frequenze calcio vitamine"], ["🛒", "Lista della spesa", "", "#/spesa", "ingredienti comprare"], ["🦷", "Dentini", "", "#/strumenti/dentini", "denti gengive"], ["🎵", "Rumore bianco", "", "#/strumenti/rumore", "suoni nanna onde phon"],
       ["👵", "Scheda per chi lo tiene", "", "#/strumenti/scheda", "nonni nido baby-sitter babysitter"], ["🩺", "Riepilogo per il pediatra", "", "#/strumenti/pediatra", "visita pdf"], ["📈", "Curve di crescita", "", "#/salute", "peso altezza lunghezza percentili testa", { healthTab: "crescita" }],
       ["💉", "Vaccinazioni e bilanci di salute", "", "#/salute", "agenda appuntamenti vaccini vaccino visita", { healthTab: "agenda" }], ["🔔", "Promemoria", "", "#/salute", "vitamina d farmaco avviso sveglia", { healthTab: "promemoria" }], ["❓", "Domande per il pediatra", "", "#/salute", "visita", { healthTab: "domande" }], ["🌱", "Tappe dello sviluppo", "", "#/giochi", "gattona cammina parla siede", { playTab: "tappe" }],
       ["⚠️", "Percorso allergeni", "", "#/allergeni", "arachidi uovo pesce allergia"], ["📒", "Cibi provati", "", "#/cibi", "assaggi reazione"], ["📷", "Ricordi e foto", "", "#/diario", "album immagini", { dTab: "foto" }], ["📊", "Andamento di sonno, latte e pannolini", "", "#/diario", "statistiche grafici", { dTab: "trend" }],
@@ -3452,7 +3901,7 @@
   // Ogni dato diventa un «record» (chiave → valore). I telefoni si scambiano solo i record cambiati;
   // il servizio Google (sync/piccoli-passi-sync.gs) tiene, per ogni record, la modifica più recente.
   // "var" perché queste variabili servono già durante l'avvio (prima che il codice arrivi qui)
-  var SYNC_KID_MAPS = ["foods", "ready", "done", "health", "plan", "ms", "remDone", "teeth"];
+  var SYNC_KID_MAPS = ["foods", "ready", "done", "health", "plan", "ms", "remDone", "teeth", "nido"];
   var SYNC_KID_LISTS = ["growth", "appts", "questions", "diary", "rem"];
   var SYNC_LOCAL_ONLY = ["sync", "activeKid", "evKm", "theme", "installDismissed", "feed", "cookMode", "photoQueue", "photoShare", "me", "onboarded", "lastBackup", "notified"];
   var syncing = false, syncTimer = null, applyingRemote = false, pendingRender = false;
@@ -3651,7 +4100,7 @@
         if (nm) onServer.add(nm);
         // le voci del diario non si cancellano mai davvero (hanno del: true): un «cancellato» arriva da una versione
         // vecchia dell'app che non le conosce, quindi si tengono e si rimandano
-        if (r.d && nm && /^(k:[^:]+:(diary|plan|ms|rem|remDone|teeth):|shop:|checks:)/.test(nm) && nm in cur) { keepDiary.add(nm); continue; }
+        if (r.d && nm && /^(k:[^:]+:(diary|plan|ms|rem|remDone|teeth|nido):|shop:|checks:)/.test(nm) && nm in cur) { keepDiary.add(nm); continue; }
         if (r.d) { if (nm && nm in cur) { delete cur[nm]; changed = true; } continue; }
         const o = await codec.decode(r);
         if (o) onServer.add(o.n);
@@ -3867,7 +4316,8 @@
   const isRO = () => { const c = raw.get("sync", null); return !!(c && c.ro); };
   const RO_BLOCK = new Set(["log-add", "log-del", "sleep-start", "sleep-stop", "food", "food-again", "food-del", "g-add", "g-del", "ap-add", "ap-del", "ready", "done", "fav",
     "kid-add", "kid-del", "set-sex", "ms-toggle", "plan-slot", "plan-auto", "plan-clear", "shop-add-plan", "shop-toggle", "shop-del", "shop-clear", "rem-add", "rem-done", "rem-del", "ev-add", "ev-del", "home-open", "sync-newfamily", "sync-encrypt", "backup-restore",
-    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add", "tooth", "tooth-del", "check-toggle", "check-reset", "aid-rem"]);
+    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add", "tooth", "tooth-del", "check-toggle", "check-reset", "aid-rem",
+    "nido-hand", "nido-paste", "nido-save", "nido-edit", "nido-eat", "nido-day", "nido-meal", "nido-first", "nido-off", "nido-off-del", "nido-off-add", "nido-del", "nido-plan"]);
   // Chi usa questo telefono: compare sulle voci del diario e della spesa
   const me = () => String(raw.get("me", "") || "");
   // Modifiche fatte qui e non ancora arrivate al servizio (per l'indicatore in alto)
@@ -4203,6 +4653,8 @@
       case "ms-toggle": toggleMilestone(t.dataset.k); break;
       case "tour": openTour(Number(t.dataset.i)); break;
       case "tour-end": raw.set("onboarded", true); closeSheet(); break;
+      case "nido-stop": case "nido-hand": case "nido-paste": case "nido-week-add": case "nido-week-del": case "nido-blocks": case "nido-save": case "nido-day": case "nido-meal": case "nido-first":
+      case "nido-off": case "nido-off-del": case "nido-off-add": case "nido-del": case "nido-plan": nidoAction(act, t); break;
       case "week-move": ui.wStart = iso(addDays(weekStart(), Number(t.dataset.d))); render(true); break;
       case "plan-slot": openPlanSlot(t.dataset.d, t.dataset.m); break;
       case "plan-open": openSlotMenu(t.dataset.d, t.dataset.m); break;
@@ -4221,9 +4673,14 @@
       case "plan-two": { const sec = setDoses(t.dataset.d, t.dataset.m, true); closeSheet(); render(true); toast(sec ? "La seconda dose è " + whenTxt(sec.d, sec.m) + " 🥡" : "Nessun pasto libero entro il giorno dopo: scegli tu dove metterla"); break; }
       case "plan-eat": {
         const { d, m } = t.dataset, r = recipeById(slotOf(d, m));
-        if (r) openLog("pasto", d, null, { foods: recipeNeeds(r, new Set(Object.keys(foods).filter(id => foods[id]))).ids, rec: r.id, slot: m, time: d === iso(today0()) ? nowHM() : { pranzo: "12:30", merenda: "16:00", cena: "19:00" }[m] });
+        if (r) openLog("pasto", d, null, { foods: [...new Set(mealFull(d, m).ids)], rec: r.id, slot: m, time: d === iso(today0()) ? nowHM() : { pranzo: "12:30", merenda: "16:00", cena: "19:00" }[m] });
         break;
       }
+      case "nido-slot": openNidoSlot(t.dataset.d, t.dataset.m); break;
+      case "nido-eat": { const { d, m } = t.dataset, n = nidoAt(d, m); if (n) openLog("pasto", d, null, { foods: n.ids, rec: "nido", slot: m, note: n.t, time: m === "merenda" ? "15:30" : "12:00" }); break; }
+      case "nido-edit": openNidoEdit(Number(t.dataset.w), Number(t.dataset.k)); break;
+      case "day-eval": openDayEval(t.dataset.d); break;
+      case "week-eval": openWeekEval(); break;
       case "plan-opts": openPlanOpts(); break;
       case "plan-opt": {
         const k = t.dataset.k, v = Number(t.dataset.v);
@@ -4468,7 +4925,7 @@
   }, true);
 
   document.addEventListener("change", e => {
-    if (isRO() && e.target.dataset && /^(import|lg-photo)$/.test(e.target.dataset.act)) { e.target.value = ""; toast("👀 Sei in sola lettura: puoi guardare tutto, ma non modificare"); return; }
+    if (isRO() && e.target.dataset && /^(import|lg-photo|nido-photo)$/.test(e.target.dataset.act)) { e.target.value = ""; toast("👀 Sei in sola lettura: puoi guardare tutto, ma non modificare"); return; }
     if (e.target.dataset && e.target.dataset.change === "me") { raw.set("me", e.target.value.trim().slice(0, 30)); toast("Fatto: le tue voci avranno il nome «" + (me() || "—") + "»"); return; }
     if (e.target.dataset && e.target.dataset.act === "lg-photo" && e.target.files.length) {
       const files = [...e.target.files].slice(0, 10), prev = sheet.querySelector("#lgPrev");
@@ -4485,6 +4942,14 @@
       if (e.target.value && health[e.target.dataset.h]) { health[e.target.dataset.h] = e.target.value; S.set("health", health); toast("Data aggiornata ✅"); }
       return;
     }
+    if (e.target.dataset && e.target.dataset.act === "nido-photo" && e.target.files.length) { const files = [...e.target.files].slice(0, 6); e.target.value = ""; readNido(files); return; }
+    if (e.target.dataset && e.target.dataset.nblock && ui.nido && ui.nido.blocks) {
+      const i = Number(e.target.dataset.nblock), v = e.target.value, u = ui.nido;
+      if (v && v !== "x") { const [w, k] = v.split("|").map(Number); while (u.weeks.length <= w) u.weeks.push(emptyWeek()); const x = u.weeks[w].days[k], b = splitBlock(u.blocks[i]); x.p = x.p.concat(b.p); x.m = x.m.concat(b.m); }
+      if (v) { u.blocks[i] = []; render(true); }
+      return;
+    }
+    if (e.target.dataset && e.target.dataset.change === "nidoFrom") { if (isRO()) { toast("👀 Sei in sola lettura: puoi guardare tutto, ma non modificare"); render(true); } else if (e.target.value) { saveCfg({ from: e.target.value }); render(true); toast("Salvato ✅"); } return; }
     if (e.target.dataset && e.target.dataset.act === "kid-photo" && e.target.files[0]) {
       const file = e.target.files[0], kid = activeKid;
       e.target.value = "";
@@ -4565,6 +5030,17 @@
       if (f.id === "settingsForm") toast("Salvato ✅");
       location.hash = "#/oggi"; render(false);
       if (f.id === "welcomeForm" && !raw.get("onboarded", false)) setTimeout(() => openTour(0), 350);
+    } else if (f.id === "nidoDayForm") {
+      const w = Number(f.dataset.w), k = Number(f.dataset.k), x = { p: rowsOf(fd.get("p")), m: rowsOf(fd.get("m")), x: fd.get("x") ? 1 : 0 };
+      if (ui.nido && ui.nido.weeks) ui.nido.weeks[w].days[k] = x;
+      else { const key = nidoKeys()[w], wk = nido[key]; saveNido({ [key]: Object.assign({}, wk, { days: wk.days.map((y, i) => (i === k ? x : y)) }) }); }
+      closeSheet(); render(true); toast("Giorno salvato ✅");
+    } else if (f.id === "nidoOffForm") {
+      const a = fd.get("a"), b = fd.get("b"); if (b < a) { toast("La fine viene prima dell'inizio"); return; }
+      saveNido({ ["off-" + a]: b }); closeSheet(); render(true); toast("Segnato: quei giorni mangia a casa 🏠");
+    } else if (f.id === "nidoTextForm") {
+      const r = Nido.fromText(fd.get("t")); if (!r.weeks.length) { toast("Non trovo i giorni: comincia ogni riga con «Lunedì», «Martedì»…"); return; }
+      ui.nido = { weeks: r.weeks.map(w => ({ days: w.days.map(cleanDay) })), blocks: [] }; closeSheet(); render(false); toast("Letto! Controlla che sia tutto giusto 👀");
     } else if (f.id === "homeForm") {
       const q = String(fd.get("q") || "").trim();
       if (!q) return;
