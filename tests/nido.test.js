@@ -84,5 +84,9 @@ const menu = o => ({ "k.nido": Object.assign({ cfg: { on: 1, days: [1, 2, 3, 4, 
   T.is("quante volte: ogni cibo ha un'indicazione", await r.evaluate(() => window.FOODS.filter(x => { const y = Nutri.freq(x.id); return !(y && y[0] && y[1]); }).map(x => x.id)), []);
   T.is("ogni cibo ha i valori nutrizionali", await r.evaluate(() => window.FOODS.filter(x => !Nutri.FOOD[x.id]).map(x => x.id)), []);
   await r.ctx.close();
+  const s = await T.page({ route: "settimana", now, kid: { birth: T.ago(190, now) }, data: { "k.foods": T.foods(["carota", "mela", "riso"], now) } });
+  await s.tap("[data-act=plan-auto]");
+  T.is("a sei mesi con pochi cibi: nessun rimprovero", [await s.locator(".wk-eval.low").count(), /Si può migliorare/.test(await s.textContent("#app"))], [0, false]);
+  await s.ctx.close();
   await T.end();
 })();

@@ -2080,12 +2080,15 @@
   }
   const canEval = d => { const a = (ageAt(d) || { m: 0 }).m; return a >= 6 && a < 36 && planFrom() <= (d > iso(today0()) ? d : iso(today0())); };
   const DAY_LV = { completa: ["✅", "Giornata completa", "ok"], quasi: ["👍", "Quasi completa", "mid"], manca: ["⚠️", "Da completare", "low"], parziale: ["⏳", "Manca qualcosa", "part"] };
+  // All'inizio (prima dei 7 mesi) è normale che manchi qualcosa: conta il latte, i cibi si aggiungono uno alla volta
+  const START_LV = ["🌱", "Si comincia, un cibo alla volta", "mid"], starting = d => (ageAt(d) || { m: 9 }).m < 7;
+  const dayLv = (d, e) => (e.level === "manca" && starting(d) ? START_LV : DAY_LV[e.level]);
   const missTxt = (d, e) => (e.miss.some(m => nidoAt(d, m)) ? "manca il menu del nido" : (e.miss.length > 1 ? "mancano " : "manca ") + e.miss.map(m => ({ pranzo: "il pranzo", merenda: "la merenda", cena: "la cena" }[m])).join(" e "));
   function dayChip(d) {
     if (!canEval(d)) return "";
     const e = evalDay(d);
     if (e.empty) return "";
-    const lv = DAY_LV[e.level], c = e.checks.filter(x => x.ok < 2).sort((a, b) => a.ok - b.ok)[0];
+    const lv = dayLv(d, e), c = lv !== START_LV && e.checks.filter(x => x.ok < 2).sort((a, b) => a.ok - b.ok)[0];
     return `<button class="wk-eval ${lv[2]}" data-act="day-eval" data-d="${d}"><span aria-hidden="true">${lv[0]}</span><span class="grow">${e.level === "parziale" ? cap(missTxt(d, e)) : lv[1] + (c && e.level !== "completa" ? ": " + c.n.toLowerCase() : "")}</span><span aria-hidden="true">›</span></button>`;
   }
   const PARTS = [["cereali", "🌾", "Cereali"], ["proteine", "🍗", "Proteine e ferro"], ["verdura", "🥦", "Verdura"], ["grassi", "🫒", "Olio"], ["frutta", "🍎", "Frutta"]];
@@ -2106,7 +2109,7 @@
     <p><a href="https://www.who.int/publications/i/item/9789240081864" target="_blank" rel="noopener">OMS, alimentazione complementare (2023)</a><br><a href="https://www.who.int/publications/i/item/9789240018389" target="_blank" rel="noopener">OMS/UNICEF, indicatori 0-23 mesi</a><br><a href="https://municipium-images-production-autopilot.s3.eu-south-1.amazonaws.com/s3/4470/allegati/servizi/educazione-e-formazione/alim-asilonidolattanti-6-12-mesi-2023-def.pdf" target="_blank" rel="noopener">Comune di Monza, menu nido 6-12 mesi</a><br><a href="https://www.ats-bg.it/system/files/pagina_standard/files/3051/13826/ATSBG-Consigli%20alimentari%20per%20il%20pasto%20a%20casa.pdf" target="_blank" rel="noopener">ATS Bergamo, il pasto a casa quando mangia al nido</a><br><a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA, valori di riferimento</a></p></div></details>`;
 
   function openDayEval(d) {
-    const e = evalDay(d), meals = dayMeals(d), lv = DAY_LV[e.level] || ["", "Niente in programma", ""], nuts = Nutri.levels(e.nut, Nutri.need(dayOpts(d).age)), st = ["⚠️", "🟡", "✅"];
+    const e = evalDay(d), meals = dayMeals(d), lv = dayLv(d, e) || ["", "Niente in programma", ""], nuts = Nutri.levels(e.nut, Nutri.need(dayOpts(d).age)), st = ["⚠️", "🟡", "✅"];
     openSheet(`<h2>⚖️ ${cap(fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" }))}</h2>
       <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b>${e.level === "parziale" ? ": " + missTxt(d, e) + ". I conti qui sotto valgono per i pasti già scelti." : ""}</p>
       ${meals.map(x => `<div class="ev-meal"><b>${mealLabel(x.m)}${x.nido ? " · 🏫 al nido" : ""}${x.logged ? " · ✅ dal diario" : ""}</b><span>${esc(x.logged ? x.ids.map(foodName).join(", ") : x.nido ? x.t : x.r.t)}</span>${x.snack ? "" : `<div>${partChips(x.extra ? mealBase(d, x.m) : x, x.extra)}</div>`}</div>`).join("")}
@@ -2115,10 +2118,11 @@
       <p class="small muted">${VITD_NOTE} Una giornata meno varia non è un problema: guarda soprattutto la settimana.</p>
       <button class="btn ghost block" data-act="close">Chiudi</button>`);
   }
+  const weekLv = w => (w.level === "migliorare" && w.evals.length && starting(w.evals[0].d) ? START_LV : WEEK_LV[w.level]);
   const WEEK_LV = { ottima: ["🌟", "Settimana ben equilibrata", "ok"], buona: ["👍", "Buona, con qualche ritocco", "mid"], migliorare: ["🛠️", "Si può migliorare", "low"], poca: ["⏳", "Ancora pochi pasti per valutarla", "part"] };
   const freqRow = g => `<div class="fq-row${g.ok ? " off" : ""}"><span class="grow">${g.e} ${cap(g.n)}</span><span class="fq-dots" aria-hidden="true">${Array.from({ length: Math.max(g.max, g.v) }, (_, i) => `<i class="${i < g.v ? (i >= g.max ? "over" : "on") : i < g.min ? "want" : ""}"></i>`).join("")}</span><b>${g.v}</b><small>${g.min === g.max ? g.min : g.min + "-" + g.max}</small></div>`;
   function weekCard(w, cooks, planned) {
-    const lv = WEEK_LV[w.level];
+    const lv = weekLv(w);
     return `<div class="card wk-info"><div class="card-kicker">⚖️ Valutazione della settimana</div>
       <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b></p>
       <div class="fq"><div class="fq-row head"><span class="grow">Volte su ${plural(w.mains, "pasto", "pasti")}${nidoOn() ? ", nido compreso" : ""}</span><b>ora</b><small>ideale</small></div>${w.groups.map(freqRow).join("")}</div>
@@ -2129,10 +2133,10 @@
   function openWeekEval() {
     const start = weekStart(), keys = weekDays(start), w = evalWeek(keys);
     if (!w) { toast("Questa settimana non c'è ancora niente in programma"); return; }
-    const lv = WEEK_LV[w.level], dn = d => cap(fmt(parseISO(d), { weekday: "short" }));
+    const lv = weekLv(w), dn = d => cap(fmt(parseISO(d), { weekday: "short" }));
     openSheet(`<h2>⚖️ Settimana ${fmt(start, { day: "numeric", month: "short" })} – ${fmt(addDays(start, 6), { day: "numeric", month: "short" })}</h2>
       <p class="ev-head ${lv[2]}">${lv[0]} <b>${lv[1]}</b></p>
-      <div class="ev-days">${keys.map(d => { const e = w.evals.find(x => x.d === d), l = e && DAY_LV[e.level]; return `<button ${l ? `class="${l[2]}" data-act="day-eval" data-d="${d}"` : "disabled"}><b>${dn(d)}</b><span>${l ? l[0] : "–"}</span></button>`; }).join("")}</div>
+      <div class="ev-days">${keys.map(d => { const e = w.evals.find(x => x.d === d), l = e && dayLv(d, e); return `<button ${l ? `class="${l[2]}" data-act="day-eval" data-d="${d}"` : "disabled"}><b>${dn(d)}</b><span>${l ? l[0] : "–"}</span></button>`; }).join("")}</div>
       <div class="card nu"><div class="fq"><div class="fq-row head"><span class="grow">Volte a settimana</span><b>ora</b><small>ideale</small></div>${w.groups.map(freqRow).join("")}</div></div>
       ${w.tips.length ? `<div class="wk-sep">Che cosa ritoccare</div><div class="card ev-list">${w.tips.map(t => `<div class="ev-row"><span aria-hidden="true">${t.e}</span><span class="grow">${esc(t.t)}</span></div>`).join("")}</div>` : `<div class="note small">Frequenze, varietà e gruppi di alimenti sono a posto: non c'è niente da cambiare.</div>`}
       <div class="wk-sep">Nutrienti, media al giorno (latte compreso)</div>
@@ -2659,7 +2663,7 @@
       const w = evalWeek(keys);
       if (w && w.mains >= 4) {
         const mains = w.mains, lv = ["da rinforzare", "quasi", "bene"], col = [C.main, "#8A6206", C.green];
-        d.page(); d.h1("Valutazione della settimana", WEEK_LV[w.level][1] + ". " + plural(mains, "pasto principale", "pasti principali") + (nidoOn() ? ", nido compreso." : "."));
+        d.page(); d.h1("Valutazione della settimana", weekLv(w)[1] + ". " + plural(mains, "pasto principale", "pasti principali") + (nidoOn() ? ", nido compreso." : "."));
         d.h2("Quante volte");
         w.groups.forEach(g => { d.ensure(16); d.text(cap(g.n), d.M, d.y + 11, { size: 10.5 }); d.text(String(g.v), d.M + 120, d.y + 11, { size: 10.5, bold: true, color: g.ok ? C.main : C.green }); d.text("ideale " + (g.min === g.max ? g.min : g.min + "-" + g.max), d.M + 145, d.y + 11, { size: 9.5, color: C.mute }); d.y += 16; });
         d.gap(6); d.h2("Nutrienti, media al giorno (latte compreso)");
