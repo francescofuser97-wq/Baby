@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "6.1.0";
+  const VERSION = "6.1.1";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -1963,7 +1963,8 @@
   function nidoIndex(mon) {
     const ws = nidoWeeks(), k = ws.findIndex(w => w.mon === mon), loop = ws.map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0), c = nido.cfg;
     if (k >= 0 || !loop.length) return k;
-    const n = Math.round(daysBetween(parseISO(c.anchor), parseISO(mon)) / 7) + (c.first || 0);
+    // con «ogni mese dalla prima» conta il numero del lunedì nel mese; una scelta fatta a mano vale fino a fine mese
+    const n = c.month && !(c.pin && c.anchor.slice(0, 7) === mon.slice(0, 7)) ? Math.floor((Number(mon.slice(8)) - 1) / 7) : Math.round(daysBetween(parseISO(c.anchor), parseISO(mon)) / 7) + (c.first || 0);
     return loop[((n % loop.length) + loop.length) % loop.length];
   }
   let nidoMemo = new Map(), nidoRef = null;
@@ -2003,6 +2004,8 @@
     });
     return { reac, news };
   }
+  // Verdure e frutta dell'elenco del nido mai assaggiate: possono capitare in qualsiasi giorno
+  const nidoMaybe = () => (nidoOn() && nido.cfg.list ? nido.cfg.list : []).filter(id => !foods[id] && foodById(id));
   function saveNido(patch) {
     nido = Object.assign({}, nido, patch); S.set("nido", nido);
     // i pasti che ora mangia al nido escono dal menu di casa
@@ -2297,7 +2300,7 @@
     }));
     const manualNew = days.filter(d => MEAL_KEYS.some(m => { const r = recipeById(slotOf(d, m)); return r && recipeNeeds(r, knownBy(d, m)).fresh.length; }));
     // cibi che il nido servirà nelle prossime settimane e che non ha ancora assaggiato: meglio provarli prima a casa
-    const soon = new Set(nidoOn() && days[0] ? Array.from({ length: 28 }, (_, i) => iso(addDays(parseISO(days[0]), i))).flatMap(d => MEAL_KEYS.map(m => nidoAt(d, m))).filter(Boolean).flatMap(n => nidoAlerts(n).news.map(x => x.id)) : []);
+    const soon = new Set(nidoOn() && days[0] ? Array.from({ length: 28 }, (_, i) => iso(addDays(parseISO(days[0]), i))).flatMap(d => MEAL_KEYS.map(m => nidoAt(d, m))).filter(Boolean).flatMap(n => nidoAlerts(n).news.map(x => x.id)).concat(nidoMaybe()) : []);
     const ctx = { all, days, late, last, manualNew, soon, known: knownBy(days[0] || from, "pranzo") };
     let best = null;
     const t0 = Date.now(), s0 = (ui.planSeed = (ui.planSeed || Date.now() % 1e6) + 1);
@@ -2389,7 +2392,25 @@
 
   /* ---------------- Pagina «Nido»: foto del menu, controllo, giorni, chiusure ----------------
      ui.nido = lavoro in corso, non ancora salvato: { busy, pct, msg } mentre legge; { weeks, blocks, month } da controllare. */
-  const cleanDay = x => ({ p: (x.p || x.pranzo || []).slice(0, 9), m: (x.m || x.merenda || []).slice(0, 6), x: x.x || x.closed ? 1 : 0 });
+  const cleanDay = x => Object.assign({ p: (x.p || x.pranzo || []).slice(0, 9), m: (x.m || x.merenda || []).slice(0, 6), x: x.x || x.closed ? 1 : 0 }, x.alts ? { a: x.alts } : {});
+  // Piatti diversi per gruppo (I infanzia, N nido, P primavera): si tiene un gruppo e si può cambiare; le correzioni a mano restano
+  const GROUP_N = { I: "Scuola dell'infanzia", N: "Nido", P: "Primavera" };
+  function setGroup(u, g) {
+    u.weeks.forEach(w => w.days.forEach(x => (x.a || []).forEach((a, i) => {
+      const from = a[u.group] || "", to = a[g] || "", at = from ? x.p.indexOf(from) : -1;
+      if (at >= 0) x.p.splice(at, 1, ...(to ? [to] : [])); else if (!from && to) x.p.splice(Math.min(i, x.p.length), 0, to);
+    })));
+    u.group = g;
+  }
+  // Quello che dice la pagina delle note, messo in ogni giorno: pane, frutta di metà mattina, merenda a rotazione
+  function addNotes(weeks, n) {
+    weeks.forEach(w => w.days.forEach(x => {
+      if (x.x || !x.p.length) return;
+      if (n.bread && !x.p.some(t => /\bpane\b|pizza/i.test(t))) x.p.push("Pane");
+      if (n.morning && !x.m.some(t => /mattina/i.test(t))) x.m.unshift(cap(n.morning.split(/[:,;]/)[0].trim()) + " a metà mattina");
+      if (n.afternoon && !x.m.some(t => !/mattina/i.test(t))) x.m.push(n.rotate ? "Merenda a rotazione" : cap(n.afternoon.slice(0, 80)));
+    }));
+  }
   const emptyWeek = () => ({ days: NIDO_D.map(() => ({ p: [], m: [], x: 0 })) });
   // Calendario con le date: «lunedì 11» diventa la data vera. Il mese è quello scritto sul foglio, altrimenti il più vicino in cui l'11 è lunedì
   function mondayFor(day, month) {
@@ -2406,31 +2427,30 @@
     try {
       for (let i = 0; i < files.length; i++) {
         const o = { onProgress: (p, m) => show((i + p) / files.length, m), stopped: () => ui.nido !== job };
-        // foglio fotografato di lato o al contrario: se si leggono poche parole si riprova girando la foto
-        let best = null;
-        for (const turn of [0, 1, 3, 2]) {
-          const w = await Nido.words(files[i], Object.assign({ turn }, o)), l = Nido.layout(w.words, w.W, w.H), good = w.words.filter(x => /[a-zà-ù]{4}/i.test(x.t) && x.c > 60).length;
-          if (ui.nido !== job) return;
-          if (!best || l.weeks.length > best.l.weeks.length || (l.weeks.length === best.l.weeks.length && good > best.good)) best = { l, good };
-          if (best.l.weeks.length || best.good >= 25) break;
-          show((i + 0.05) / files.length, "Riprovo girando la foto");
-        }
-        best.l.weeks.forEach(w => out.weeks.push({ mon: w.date != null ? mondayFor(w.date, best.l.month) : null, days: w.days.map(cleanDay) }));
-        (best.l.blocks || []).forEach(b => out.blocks.push(b));
+        const w = await Nido.words(files[i], o), l = Nido.layout(w.words, w.W, w.H, w.cells), note = Nido.notes(l.weeks.length ? w.words.filter(x => !(x.k >= 0)) : w.text || w.words);
+        if (ui.nido !== job) return;
+        l.weeks.forEach(x => out.weeks.push({ mon: x.date != null ? mondayFor(x.date, l.month) : null, days: x.days.map(cleanDay) }));
+        if (l.groups) { out.groups = l.groups; out.group = l.group; }
+        if (note) out.notes = note; else (l.blocks || []).forEach(b => out.blocks.push(b));
       }
     } catch (e) { err = e; }
+    Nido.close();
     if (ui.nido !== job || kid !== activeKid) return;
-    if (!out.weeks.length && !out.blocks.length) {
+    if (!out.weeks.length && !out.blocks.length && !out.notes) {
       ui.nido = old || { fail: err && err.message === "rete" ? "Per leggere la prima foto serve la connessione: poi funziona anche senza. Riprova tra poco." : err ? "Non riesco ad aprire questa foto: prova con un'altra, oppure con uno screenshot." : "Non ho trovato un menu in questa foto. Riprova più da vicino, con il foglio dritto e ben illuminato." };
     } else {
-      ui.nido = { weeks: (old ? old.weeks : []).concat(out.weeks), blocks: (old ? old.blocks || [] : []).concat(out.blocks) };
+      // solo la pagina delle note: completa il menu già letto o già salvato
+      const base = old ? old.weeks : !out.weeks.length && !out.blocks.length ? JSON.parse(JSON.stringify(nidoWeeks())) : [];
+      ui.nido = { weeks: base.concat(out.weeks), blocks: (old ? old.blocks || [] : []).concat(out.blocks), groups: out.groups || (old && old.groups), group: out.group || (old && old.group), notes: out.notes || (old && old.notes) };
+      if (old && old.group && out.group && old.group !== out.group) { const g = old.group; ui.nido.group = out.group; setGroup(ui.nido, g); }
+      if (ui.nido.notes) addNotes(ui.nido.weeks, ui.nido.notes);
       if (!ui.nido.weeks.length) ui.nido.weeks.push(emptyWeek());
     }
     if (parseRoute().view === "nido") { render(false); if (ui.nido.weeks) toast("Letto! Controlla che sia tutto giusto 👀"); } else toast(ui.nido.weeks ? "Il menu del nido è pronto da controllare" : "Non ho letto il menu del nido");
   }
   const nidoPick = (label, cls, extra) => `<label class="btn ${cls || ""}" style="cursor:pointer">${label}<input type="file" accept="image/*" ${extra || "multiple"} data-act="nido-photo" hidden></label>`;
   // Un piatto non riconosciuto è segnato: forse la foto è stata letta male
-  const NOFOOD = /acqua|\bthe\b|\bte\b|tisana|camomilla|brodo/;
+  const NOFOOD = /rotazione|acqua|\bthe\b|\bte\b|tisana|camomilla|brodo/;
   const dishHtml = t => { const x = Nido.dish(t); return x.ids.length || x.tags.length || NOFOOD.test(normTxt(t)) ? esc(t) : `<u class="nd-q">${esc(t)}</u>`; };
   function nidoGrid(weeks, draft) {
     const now = draft || !nidoOn() ? -1 : nidoIndex(iso(mondayOf(weekStart())));
@@ -2446,6 +2466,8 @@
     if (u.weeks) {
       const q = u.weeks.flatMap(w => w.days.flatMap(x => (x.p || []).concat(x.m || []))).filter(t => /nd-q/.test(dishHtml(t))).length, left = (u.blocks || []).filter(b => b.length);
       return `<div class="card tint-green"><div class="card-kicker">👀 Controlla il menu</div><p class="small" style="margin:0">Tocca un giorno per correggerlo o completarlo.${q ? ` <b>${plural(q, "piatto sottolineato", "piatti sottolineati")}</b>: non l${q === 1 ? "'ho riconosciuto" : "i ho riconosciuti"}, forse c'è un errore di lettura.` : ""}</p></div>
+        ${(u.groups || []).length > 1 ? `<div class="card"><div class="card-kicker">👶 Piatti diversi per gruppo</div><p class="small" style="margin:0 0 8px">Il foglio ha alcuni piatti diversi (${u.groups.map(g => esc(g)).join(", ")}). Quale vale per ${name()}?</p><div class="chips wrap nd-chips">${u.groups.map(g => `<button class="chip ${g === u.group ? "on" : ""}" data-act="nido-group" data-v="${esc(g)}" aria-pressed="${g === u.group}">${esc(cap((u.notes && u.notes.names[g]) || GROUP_N[g] || "Gruppo " + g))}</button>`).join("")}</div></div>` : ""}
+        ${u.notes ? `<div class="card"><div class="card-kicker">📝 Dalla pagina delle note</div><ul class="small nd-tips" style="margin-top:0">${[u.notes.bread && "Pane a ogni pranzo", u.notes.morning && "A metà mattina: " + u.notes.morning, u.notes.afternoon && "Merenda del pomeriggio: " + u.notes.afternoon.replace(/^a rotazione\W*/i, "a rotazione, "), u.notes.list.length && "Verdure e frutta servite: " + u.notes.list.map(id => foodName(id).replace(/\s*[(/].*/, "").toLowerCase()).join(", "), u.notes.month && "Ogni mese si riparte dalla prima settimana"].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}
         ${left.length ? `<div class="card"><div class="card-kicker">🧩 Piatti da mettere al loro posto</div><p class="small muted" style="margin:0 0 8px">Ho letto i piatti ma non la tabella. Scegli il giorno di ogni gruppo${left.length >= 5 ? ", oppure mettili in fila da lunedì a venerdì nell'ordine in cui li ho letti" : ""}.</p>
           ${left.length >= 5 ? `<button class="btn ghost small" data-act="nido-blocks">↧ Mettili in ordine</button>` : ""}
           ${u.blocks.map((b, i) => (b.length ? `<div class="nd-block"><span class="grow small">${b.map(esc).join(" · ")}</span><select data-nblock="${i}" aria-label="Giorno di questi piatti"><option value="">Giorno…</option>${u.weeks.concat(u.weeks.length < 6 ? [null] : []).map((w, wi) => NIDO_D.map((n, k) => `<option value="${wi}|${k}">Sett. ${wi + 1}, ${n.toLowerCase()}</option>`).join("")).join("")}<option value="x">Non è un pasto</option></select></div>` : "")).join("")}</div>` : ""}
@@ -2459,9 +2481,10 @@
         <p>Fotografa il menu della mensa: l'app lo legge, riconosce i cibi e propone per casa le pappe che <b>completano</b> quello che ${name()} mangia al nido, senza ripetere e senza dimenticare niente.</p>
         ${fail}${ro ? "" : `<div class="btn-row">${nidoPick("📷 Fotografa il menu", "", `capture="environment"`)}${nidoPick("🖼️ Scegli una foto", "ghost")}</div>
         <div class="btn-row" style="margin-top:8px"><button class="btn ghost small" data-act="nido-paste">📋 Incolla il testo</button><button class="btn ghost small" data-act="nido-hand">✍️ Scrivilo a mano</button></div>`}
-        <ul class="small muted nd-tips"><li>Foglio disteso, dritto, senza ombre: inquadra solo la tabella.</li><li>Più pagine? Puoi scegliere più foto insieme.</li><li>È un PDF o un messaggio? Fai uno screenshot e sceglilo dalle foto.</li><li>La foto non esce dal telefono e non viene salvata. La prima volta si scaricano circa 6 MB.</li></ul></div>`;
+        <ul class="small muted nd-tips"><li>Foglio disteso e tutto dentro la foto. Va bene anche di lato.</li><li>Più pagine? Puoi scegliere più foto insieme, anche quella con le note.</li><li>È un PDF o un messaggio? Fai uno screenshot e sceglilo dalle foto.</li><li>La foto non esce dal telefono e non viene salvata. La prima volta si scaricano circa 6 MB.</li></ul></div>`;
     const t = iso(today0()), loop = ws.filter(w => !w.mon).length, cur = nidoIndex(iso(mondayOf(weekStart()))), days = Array.from({ length: 28 }, (_, i) => iso(addDays(today0(), i))), news = new Map(), reac = [];
     days.forEach(d => MEAL_KEYS.forEach(m => { const n = nidoAt(d, m); if (!n) return; const al = nidoAlerts(n); al.news.forEach(x => { if (!news.has(x.id)) news.set(x.id, Object.assign({ d }, x)); }); al.reac.forEach(x => reac.push([d, x])); }));
+    const may = nidoMaybe().filter(id => !news.has(id));
     const list = [...news.values()].sort((a, b) => (b.al ? 1 : 0) - (a.al ? 1 : 0) || a.d.localeCompare(b.d)), offs = nidoOffs().filter(([, b]) => b >= t), when = d => fmt(parseISO(d), { weekday: "short", day: "numeric", month: "short" });
     const nextOff = days.concat(Array.from({ length: 40 }, (_, i) => iso(addDays(today0(), 28 + i)))).filter(d => festa(d) && parseISO(d).getDay() % 6).slice(0, 2);
     const tog = (act, v, l, on) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}" aria-pressed="${on ? "true" : "false"}">${l}</button>`;
@@ -2472,11 +2495,13 @@
       <div class="card"><div class="card-kicker">🗓️ Quando va al nido</div>
         <div class="chips wrap nd-chips">${NIDO_D.map((n, i) => tog("nido-day", i + 1, n.slice(0, 3), c.days.includes(i + 1))).join("")}</div>
         <div class="field"><span>Che cosa mangia lì</span></div><div class="chips wrap nd-chips">${tog("nido-meal", "pranzo", "☀️ Pranzo", c.meals.includes("pranzo"))}${tog("nido-meal", "merenda", "🍎 Merenda", c.meals.includes("merenda"))}</div>
-        ${loop > 1 ? `<div class="field"><span>${weekStart() > today0() ? "La prossima settimana" : "Questa settimana"} al nido è la</span></div><div class="chips wrap nd-chips">${ws.map((w, i) => (w.mon ? "" : tog("nido-first", i, i + 1 + "ª", i === cur))).join("")}</div>` : ""}
+        ${loop > 1 ? `<div class="field"><span>${weekStart() > today0() ? "La prossima settimana" : "Questa settimana"} al nido è la</span></div><div class="chips wrap nd-chips">${ws.map((w, i) => (w.mon ? "" : tog("nido-first", i, i + 1 + "ª", i === cur))).join("")}</div><div class="chips wrap nd-chips">${tog("nido-month", 1, "🔁 Ogni mese riparte dalla 1ª", !!c.month)}</div>` : ""}
+        ${c.snack ? `<p class="small muted">Merenda del pomeriggio: ${esc(c.snack)}</p>` : ""}
         <label class="field"><span>Va al nido dal</span><input type="date" data-change="nidoFrom" value="${esc(c.from)}"></label>
         ${mealsOn(t) === 1 && (ageAt(t) || { m: 0 }).m >= 7 ? `<div class="note small">Avete scelto «solo pranzo»: per avere le proposte della cena attivatela in <button class="link-btn" data-act="plan-opts">Come organizzate le pappe</button>.</div>` : ""}</div>
-      ${list.length ? `<div class="card"><div class="card-kicker">🥄 Da provare prima a casa</div><p class="small" style="margin:0 0 8px">Sono nel menu del nido e ${name()} non li ha ancora assaggiati. I cibi nuovi, soprattutto gli allergeni, si provano a casa: fino ad allora chiedi al nido un'alternativa.</p>
+      ${list.length || may.length ? `<div class="card"><div class="card-kicker">🥄 Da provare prima a casa</div><p class="small" style="margin:0 0 8px">Sono nel menu del nido e ${name()} non li ha ancora assaggiati. I cibi nuovi, soprattutto gli allergeni, si provano a casa: fino ad allora chiedi al nido un'alternativa.</p>
         <div>${list.slice(0, 14).map(x => `<span class="tag${x.al ? " al" : ""}">${x.al ? "⚠️ " : ""}${esc(x.n.replace(/\s*\(.*\)/, ""))} · ${when(x.d)}</span>`).join("")}</div>
+        ${may.length ? `<p class="small" style="margin:8px 0 6px">Fra le verdure e la frutta di stagione, un giorno qualsiasi:</p><div>${may.map(id => `<span class="tag">${esc(foodName(id).replace(/\s*\(.*\)/, ""))}</span>`).join("")}</div>` : ""}
         <p class="small muted" style="margin:8px 0 0">La proposta della settimana li mette per primi fra i cibi nuovi. Gli allergeni si introducono dal <a href="#/allergeni">percorso allergeni</a>.</p></div>` : ""}
       <div class="section-title"><h2>Il menu</h2><span class="small muted">tocca un giorno per correggerlo</span></div>
       ${nidoGrid(ws, false)}
@@ -2508,6 +2533,7 @@
     openSheet(`<h2>🏫 ${m === "pranzo" ? "Pranzo" : "Merenda"} al nido</h2><p class="small muted" style="margin-top:-6px">${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}${x.i >= 0 ? " · settimana " + (x.i + 1) + " del menu" : ""}</p>
       ${al.reac.length ? `<div class="note danger">⛔ <b>${esc(cap(al.reac.join(", ")))}</b>: ha avuto una reazione. Avvisate il nido.</div>` : ""}
       ${al.news.length ? `<div class="note small">🥄 Mai provat${al.news.length === 1 ? "o" : "i"} a casa: <b>${esc(al.news.map(v => v.n.replace(/\s*\(.*\)/, "")).join(", ").toLowerCase())}</b>. Meglio il primo assaggio a casa: chiedi al nido un'alternativa.</div>` : ""}
+      ${(ageAt(d) || { m: 9 }).m < 24 && n.dishes.some(x => /\bcrud/i.test(x.t)) ? `<div class="note small">🥕 <b>Verdura cruda e dura</b> (carote, finocchio): può soffocare. Chiedete che la sua sia cotta e morbida.</div>` : ""}
       ${n.unknown ? `<div class="note small">Per questo giorno non c'è ancora il menu.</div>` : `<div class="ev-meal">${n.dishes.map(v => `<span>• ${esc(v.t)}</span>`).join("")}${m === "pranzo" ? `<div>${partChips(n)}</div>` : ""}</div>`}
       <div class="card" style="padding:0;overflow:hidden">
         ${past && !n.unknown ? (log ? row("log-edit", "✅", "Già segnato nel diario", "Tocca per modificarlo", ` data-id="${esc(log.id)}"`) : row("nido-eat", "✅", "Segna nel diario", "Con i cibi già compilati: correggi in base a quello che ti dicono al nido")) : ""}
@@ -2527,13 +2553,13 @@
   }
   // Salva il menu controllato; la prima volta parte da qui anche l'organizzazione (tutti i giorni, pranzo e merenda se c'è)
   function saveNidoDraft() {
-    const ws = ui.nido.weeks.filter(w => w.days.some(x => (x.p || []).length || x.x)).slice(0, 8);
+    const u = ui.nido, ws = u.weeks.filter(w => w.days.some(x => (x.p || []).length || x.x)).slice(0, 8).map(w => Object.assign({}, w, { days: w.days.map(x => ({ p: x.p || [], m: x.m || [], x: x.x ? 1 : 0 })) }));
     if (!ws.length) return false;
     const patch = {}, mon = iso(mondayOf(weekStart())), snack = ws.some(w => w.days.some(x => (x.m || []).length));
     nidoKeys().forEach(k => { patch[k] = null; });
     ws.forEach((w, i) => { patch["w" + (i + 1)] = w.mon ? { days: w.days, mon: w.mon } : { days: w.days }; });
     const c = nido.cfg || { days: [1, 2, 3, 4, 5], meals: snack ? ["pranzo", "merenda"] : ["pranzo"], from: iso(today0()), first: 0 };
-    patch.cfg = Object.assign({}, c, { on: 1 }, nido.cfg && nidoWeeks().length === ws.length ? {} : { anchor: mon, first: 0 });
+    patch.cfg = Object.assign({}, c, { on: 1 }, nido.cfg && nidoWeeks().length === ws.length ? {} : { anchor: mon, first: 0, pin: 0 }, u.notes ? { month: u.notes.month ? 1 : 0, list: u.notes.list, snack: u.notes.afternoon.slice(0, 200) } : {});
     saveNido(patch); ui.nido = null;
     return true;
   }
@@ -2556,7 +2582,9 @@
       case "nido-save": if (!saveNidoDraft()) { toast("Scrivi almeno un giorno"); return; } render(false); toast("Menu del nido salvato 🏫"); return;
       case "nido-day": { const days = flip(c.days, Number(v)); if (!days.length) { toast("Serve almeno un giorno"); return; } saveCfg({ days }); break; }
       case "nido-meal": { const meals = MEAL_KEYS.filter(m => flip(c.meals, v).includes(m)); if (!meals.length) { toast("Serve almeno un pasto"); return; } saveCfg({ meals }); break; }
-      case "nido-first": saveCfg({ anchor: iso(mondayOf(weekStart())), first: nidoWeeks().map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0).indexOf(Number(v)) }); break;
+      case "nido-month": saveCfg({ month: c.month ? 0 : 1, pin: 0, anchor: iso(mondayOf(weekStart())), first: Math.max(0, nidoWeeks().map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0).indexOf(nidoIndex(iso(mondayOf(weekStart()))))) }); break;
+      case "nido-group": setGroup(u, v); break;
+      case "nido-first": saveCfg({ pin: 1, anchor: iso(mondayOf(weekStart())), first: nidoWeeks().map((w, i) => (w.mon ? -1 : i)).filter(i => i >= 0).indexOf(Number(v)) }); break;
       case "nido-off": { const p = { ["off-" + t.dataset.d]: t.dataset.d }; closeSheet(); saveNido(p); toast("Quel giorno mangia a casa 🏠"); break; }
       case "nido-off-del": saveNido({ ["off-" + t.dataset.d]: null }); break;
       case "nido-off-add": openNidoOff(); return;
@@ -4321,7 +4349,7 @@
   const RO_BLOCK = new Set(["log-add", "log-del", "sleep-start", "sleep-stop", "food", "food-again", "food-del", "g-add", "g-del", "ap-add", "ap-del", "ready", "done", "fav",
     "kid-add", "kid-del", "set-sex", "ms-toggle", "plan-slot", "plan-auto", "plan-clear", "shop-add-plan", "shop-toggle", "shop-del", "shop-clear", "rem-add", "rem-done", "rem-del", "ev-add", "ev-del", "home-open", "sync-newfamily", "sync-encrypt", "backup-restore",
     "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add", "tooth", "tooth-del", "check-toggle", "check-reset", "aid-rem",
-    "nido-hand", "nido-paste", "nido-save", "nido-edit", "nido-eat", "nido-day", "nido-meal", "nido-first", "nido-off", "nido-off-del", "nido-off-add", "nido-del", "nido-plan"]);
+    "nido-hand", "nido-paste", "nido-save", "nido-edit", "nido-eat", "nido-day", "nido-meal", "nido-first", "nido-month", "nido-group", "nido-off", "nido-off-del", "nido-off-add", "nido-del", "nido-plan"]);
   // Chi usa questo telefono: compare sulle voci del diario e della spesa
   const me = () => String(raw.get("me", "") || "");
   // Modifiche fatte qui e non ancora arrivate al servizio (per l'indicatore in alto)
@@ -4657,7 +4685,7 @@
       case "ms-toggle": toggleMilestone(t.dataset.k); break;
       case "tour": openTour(Number(t.dataset.i)); break;
       case "tour-end": raw.set("onboarded", true); closeSheet(); break;
-      case "nido-stop": case "nido-hand": case "nido-paste": case "nido-week-add": case "nido-week-del": case "nido-blocks": case "nido-save": case "nido-day": case "nido-meal": case "nido-first":
+      case "nido-stop": case "nido-hand": case "nido-paste": case "nido-week-add": case "nido-week-del": case "nido-blocks": case "nido-save": case "nido-day": case "nido-meal": case "nido-first": case "nido-month": case "nido-group":
       case "nido-off": case "nido-off-del": case "nido-off-add": case "nido-del": case "nido-plan": nidoAction(act, t); break;
       case "week-move": ui.wStart = iso(addDays(weekStart(), Number(t.dataset.d))); render(true); break;
       case "plan-slot": openPlanSlot(t.dataset.d, t.dataset.m); break;
@@ -5036,7 +5064,7 @@
       if (f.id === "welcomeForm" && !raw.get("onboarded", false)) setTimeout(() => openTour(0), 350);
     } else if (f.id === "nidoDayForm") {
       const w = Number(f.dataset.w), k = Number(f.dataset.k), x = { p: rowsOf(fd.get("p")), m: rowsOf(fd.get("m")), x: fd.get("x") ? 1 : 0 };
-      if (ui.nido && ui.nido.weeks) ui.nido.weeks[w].days[k] = x;
+      if (ui.nido && ui.nido.weeks) ui.nido.weeks[w].days[k] = Object.assign({}, ui.nido.weeks[w].days[k], x);
       else { const key = nidoKeys()[w], wk = nido[key]; saveNido({ [key]: Object.assign({}, wk, { days: wk.days.map((y, i) => (i === k ? x : y)) }) }); }
       closeSheet(); render(true); toast("Giorno salvato ✅");
     } else if (f.id === "nidoOffForm") {

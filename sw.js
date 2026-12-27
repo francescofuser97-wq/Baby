@@ -1,6 +1,6 @@
 /* Service worker: rende l'app disponibile anche offline.
    Quando modifichi l'app, aumenta CACHE per far scaricare la nuova versione. */
-const CACHE = "piccoli-passi-v37";
+const CACHE = "piccoli-passi-v38";
 const OCR = "piccoli-passi-ocr-1";   // lettura delle foto del menu (cartella ocr/, circa 6 MB): si scarica al primo uso e resta fra una versione e l'altra
 const ASSETS = [
   "./",

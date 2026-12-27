@@ -21,6 +21,29 @@ const menu = o => ({ "k.nido": Object.assign({ cfg: { on: 1, days: [1, 2, 3, 4, 
   T.is("dalla foto: i piatti sono nel giorno giusto", n.w1.days.map(x => low(x.p)), WEEK.map(low));
   T.is("la foto non viene salvata", JSON.stringify(await p.evaluate(() => Object.values(localStorage).join(""))).includes("data:image"), false);
 
+  /* Foglio difficile: fotografato di lato e in prospettiva, una casella per portata, piatti diversi per gruppo, pagina delle note */
+  const SIDE = [["PRIMA", [["riso alla zucca", "pasta e ceci", "polenta", "pasta al pomodoro", "I: PIATTO UNICO N<br>P: crema di carote con riso"], ["ricotta", "frittata", "tacchino arrosto", "platessa al forno", "I: pizza margherita N<br>P: pizza al pomodoro con ricotta"], ["Verdura cruda o cotta", "Zucchine", "Verdura cruda o cotta e<br>patate lesse", "Finocchi", "Carote"]]],
+    ["SECONDA", [["pasta al pesto", "minestra di verdure<br>con pastina", "riso e piselli", "gnocchi al pomodoro", "pasta all'olio"], ["stracchino", "uova sode", "pollo al forno", "tortino di lenticchie", "merluzzo al limone"], ["Broccoli", "Verdura cruda o cotta", "Carote", "Spinaci", "Zucchine"]]]];
+  const shot = async (html, w, h) => { const q = await T.browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1.4 }); await q.setContent(`<body style="margin:0;background:#4a443f;overflow:hidden">${html}</body>`); const b = await q.screenshot(); await q.close(); return b; };
+  const paper = (inner, w, h) => `<div style="width:${h}px;height:${w}px;perspective:2600px"><div style="position:absolute;left:${(h - w) / 2}px;top:${(w - h) / 2}px;width:${w}px;height:${h}px;box-sizing:border-box;padding:70px;background:#efece6;font:25px 'Times New Roman',serif;transform:rotate(91.2deg) rotateX(9deg) rotateY(-7deg) scale(.86)">${inner}</div></div>`;
+  const table = `<h2 style="text-align:center;margin:0 0 14px">MENU' MENSILE</h2><table border="1" style="border-collapse:collapse;width:100%;table-layout:fixed;text-align:center"><tr><th></th>${["LUNEDI'", "MARTEDI'", "MERCOLEDI'", "GIOVEDI'", "VENERDI'"].map(d => `<th style="text-align:left">${d}</th>`).join("")}</tr>${SIDE.map(([n, rows]) => rows.map((r, i) => `<tr>${i ? "" : `<td rowspan="3">${n}<br>SETTIMANA</td>`}${r.map(c => `<td style="height:105px">${c}</td>`).join("")}</tr>`).join("")).join("")}</table>`;
+  const legend = `<h2 style="text-align:center">NOTE AL MENU'</h2>${["I: Scuola dell'Infanzia &nbsp; N: Nido &nbsp; P: sezione primavera", "Ogni pasto è accompagnato da pane comune fresco", "Verdure cotte: spinaci, cavolfiore e broccolo", "Merenda di metà mattina: frutta fresca di stagione: mele, banane, kiwi", "Merenda di metà pomeriggio a rotazione: yogurt bianco, frutta frullata", "Il mese successivo ripartirà con la prima settimana"].map(t => `<p style="margin:26px 0;font:27px Arial">${t}</p>`).join("")}`;
+  const [a1, a2] = await Promise.all([shot(paper(table, 1900, 1150), 1150, 1900), shot(paper(legend, 1900, 1150), 1150, 1900)]);
+  const h = await T.page({ route: "nido", now, kid });
+  await h.setInputFiles("input[data-act=nido-photo][multiple]", [{ name: "a.png", mimeType: "image/png", buffer: a1 }, { name: "b.png", mimeType: "image/png", buffer: a2 }]);
+  await h.waitForSelector("[data-act=nido-save]", { timeout: 60000 });
+  await h.tap("[data-act=nido-group][data-v=I]"); await h.tap("[data-act=nido-edit][data-w='0'][data-k='4']");
+  T.is("si può scegliere un altro gruppo", (await h.inputValue(".sheet [name=p]")).split("\n"), ["Pizza margherita", "Carote"]);
+  await h.tap(".sheet [data-act=close]"); await h.tap("[data-act=nido-group][data-v=N]"); await h.tap("[data-act=nido-save]");
+  n = await h.ls("k.nido");
+  const plain = c => c.replace("<br>", " ").toLowerCase(), want = SIDE.map(([, rows]) => DAYS.map((_, d) => rows.map(r => plain(r[d]))));
+  want[0][4] = ["crema di carote con riso", "pizza al pomodoro con ricotta", "carote"];
+  T.is("foglio di lato e in prospettiva: ogni piatto nella sua casella", [n.w1, n.w2].map(w => w.days.map(x => low(x.p).filter(t => t !== "pane"))), want);
+  T.is("dalle note: pane, merende, ogni mese dalla prima settimana", [n.w1.days[0].p.includes("Pane"), n.w1.days[0].m, n.cfg.month, ["spinaci", "cavolfiore", "kiwi"].every(x => n.cfg.list.includes(x))], [true, ["Frutta fresca di stagione a metà mattina", "Merenda a rotazione"], 1, true]);
+  await h.go("settimana");
+  T.is("l'11 gennaio è il secondo lunedì: seconda settimana", await h.textContent(".wk-slot.nido"), /Pasta al pesto/);
+  await h.ctx.close();
+
   /* Testo incollato e correzione di un giorno */
   await p.tap("[data-act=nido-hand]"); await p.tap("[data-act=nido-stop]");
   await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "nido-paste"; document.querySelector("main, #view, #app").appendChild(b); b.click(); });

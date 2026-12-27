@@ -47,6 +47,8 @@ Pubblicazione: su [script.google.com](https://script.google.com) nuovo progetto 
 
 La foto del menu viene letta **sul telefono**: non è inviata a nessuno e non viene salvata. Resta solo il testo dei piatti, corretto dal genitore, che si sincronizza cifrato come il resto.
 
+La lettura trova da sola il verso del foglio, lo raddrizza e riconosce le caselle dalle righe stampate; senza righe usa la posizione delle parole. Se nel foglio ci sono piatti diversi per gruppo («I: … N P: …») si sceglie quale vale. Dalla pagina delle note prende pane, merende, elenco di verdure e frutta e «ogni mese si riparte dalla prima settimana».
+
 La proposta della settimana prepara fino a 200 menu diversi per i pasti di casa, li valuta insieme a quelli del nido e tiene il più equilibrato. I riferimenti usati:
 
 - varietà e cibi da dare ogni giorno: linee guida OMS sull'alimentazione complementare 6-23 mesi (2023) e indicatore OMS/UNICEF dei gruppi di alimenti (almeno 5 su 8). L'OMS non fissa quante volte a settimana dare un cibo: le frequenze e le porzioni vengono da indicazioni italiane (ATS e menu comunali per i nidi);
