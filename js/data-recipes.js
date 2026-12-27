@@ -116,15 +116,15 @@ window.RECIPES = [
     id: "tacchino-zucchine", t: "Pappa con tacchino e zucchine", e: "🦃", m: 6, cat: "pappa", min: 25, seasons: [], al: [],
     ing: ["20-30 g di fesa di tacchino o petto di pollo", "1 zucchina", "180 ml di brodo vegetale", "2 cucchiai di crema di riso", "1 cucchiaino di olio extravergine d'oliva"],
     steps: [
-      "Cuoci la carne a vapore o nel brodo per circa 15 minuti, finché è ben cotta.",
-      "Frullala molto finemente con un po' di brodo, fino a ottenere una crema liscia (come un omogeneizzato).",
-      "Prepara la crema di riso nel brodo e aggiungi la zucchina cotta e passata.",
+      "Cuoci la carne e la zucchina a rondelle a vapore o nel brodo per circa 15 minuti, finché la carne è ben cotta.",
+      "Frulla la carne molto finemente con un po' di brodo, fino a ottenere una crema liscia (come un omogeneizzato).",
+      "Prepara la crema di riso nel brodo e aggiungi la zucchina schiacciata o passata.",
       "Unisci la carne e condisci con l'olio a crudo."
     ],
     pappa: "Le prime volte frulla benissimo la carne; poi passa al trito fine.",
     pezzi: "Striscioline di carne cotta morbida, grandi come un dito: il bimbo le succhia e ne sente il sapore. Più avanti, polpettine morbide.",
     tip: "La carne fresca fatta in casa è ottima, ma gli omogeneizzati del negozio vanno benissimo nei giorni di corsa: nessun senso di colpa!",
-    store: "Carne cotta in frigo 1-2 giorni. Frullata, in freezer fino a 1 mese."
+    store: "Carne cotta in frigo, in un contenitore chiuso, fino al giorno dopo. Frullata, in freezer fino a 1 mese."
   },
   {
     id: "merluzzo-patate", t: "Merluzzo con patate e zucchine", e: "🐟", m: 6, cat: "pappa", min: 25, seasons: [], al: ["pesce"],
@@ -155,7 +155,7 @@ window.RECIPES = [
   },
   {
     id: "frittatina-forno", t: "Frittatina al forno a striscioline", e: "🍳", m: 6, cat: "pezzi", min: 20, seasons: [], al: ["uovo"],
-    ing: ["1 uovo", "2 cucchiai di verdure cotte schiacciate (zucchina, carota o un po' di spinaci)", "1 cucchiaio di latte materno o formula (facoltativo)", "Qualche goccia d'olio per la teglia"],
+    ing: ["1 uovo", "2 cucchiai di verdure cotte schiacciate (zucchina o carota)", "1 cucchiaio di latte materno o formula (facoltativo)", "Qualche goccia d'olio per la teglia"],
     steps: [
       "Sbatti l'uovo con le verdure e il latte.",
       "Versa in un pirottino o in una teglia piccola unta d'olio.",
@@ -226,7 +226,7 @@ window.RECIPES = [
     ],
     pappa: "La prima volta offrine una piccola quantità. Se va tutto bene, nelle volte successive arriva gradualmente a 1 cucchiaino di crema.",
     pezzi: "Più avanti puoi spalmarne uno strato sottilissimo su un bastoncino di pane tostato.",
-    tip: "Mai arachidi intere o a pezzi prima dei 4-5 anni, e mai crema densa da sola sul cucchiaio: si attacca al palato. Una volta introdotte, offrile 1-2 volte a settimana per mantenere la tolleranza. Se in famiglia ci sono allergie, parlane prima col pediatra.",
+    tip: "Mai arachidi intere o a pezzi prima dei 4-5 anni, e mai crema densa da sola sul cucchiaio: si attacca al palato. Una volta introdotte, offrile 1-2 volte a settimana per mantenere la tolleranza. Se ha un eczema importante o un'allergia già nota (per esempio all'uovo), parlane col pediatra prima di offrirle.",
     store: "Da preparare al momento."
   },
   {
@@ -332,7 +332,7 @@ window.RECIPES = [
     pappa: "Polenta morbida con il ragù tritato finissimo.",
     pezzi: "Lascia rassodare la polenta in un piatto, tagliala a bastoncini e scaldala qualche minuto in forno: si tiene in mano benissimo.",
     tip: "Un piatto della tradizione vicentina che il bimbo può mangiare insieme a voi. Come sempre, metti da parte la sua porzione prima di salare.",
-    store: "Ragù in frigo 2 giorni, si congela. La polenta avanzata si conserva in frigo 1-2 giorni."
+    store: "Ragù e polenta in frigo, in contenitori chiusi, fino al giorno dopo. Il ragù si congela fino a 1 mese."
   },
   {
     id: "risi-bisi", t: "Risi e bisi (riso e piselli alla veneta)", e: "🟢", m: 8, cat: "famiglia", min: 30, seasons: ["primavera", "inverno", "autunno"], al: ["latte"],
@@ -360,7 +360,7 @@ window.RECIPES = [
     pappa: "Sbriciolati in un po' di yogurt bianco o nel brodo.",
     pezzi: "Tagliati a metà o a spicchi: morbidi e facili da mordere.",
     tip: "Perfetti da portare fuori casa per una merenda o un pranzo al sacco.",
-    store: "In frigo 2 giorni, in freezer fino a 1 mese."
+    store: "In frigo, in un contenitore chiuso, fino al giorno dopo; in freezer fino a 1 mese."
   },
   {
     id: "pasta-fagioli", t: "Pasta e fagioli passata", e: "🥘", m: 8, cat: "famiglia", min: 40, seasons: ["autunno", "inverno"], al: ["glutine", "sedano"],
@@ -387,7 +387,7 @@ window.RECIPES = [
     pappa: "Sbriciola e trita, poi uniscilo alla pappa di verdure.",
     pezzi: "Taglialo a strisce larghe un dito.",
     tip: "Le verdure nell'impasto lo rendono morbido e succoso, anche senza sale.",
-    store: "In frigo 1 giorno. Si congelano da crudi."
+    store: "In frigo 1 giorno. Si congelano da crudi, solo se la carne è fresca e mai già congelata."
   },
   {
     id: "polpette-merluzzo", t: "Polpette di merluzzo e patate", e: "🐠", m: 9, cat: "pezzi", min: 30, seasons: [], al: ["pesce", "glutine"],
@@ -428,7 +428,7 @@ window.RECIPES = [
     pappa: "Sbriciolati in un po' di latte o yogurt.",
     pezzi: "Interi: si sciolgono in bocca.",
     tip: "Senza zucchero né miele: la dolcezza arriva dalla frutta. Il miele va evitato fino ai 12 mesi.",
-    store: "In un barattolo chiuso 2-3 giorni, oppure in freezer."
+    store: "Sono morbidi: in frigo, in un contenitore chiuso, fino al giorno dopo; in freezer fino a 1 mese."
   }
 ];
 

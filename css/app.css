@@ -600,7 +600,8 @@ body.immersive main { padding-top: 0; }
 
 /* calendario */
 .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
-.cal-head h2 { margin: 0; text-transform: capitalize; font-size: 1.3rem; }
+.cal-head h2 { margin: 0; font-size: 1.3rem; }
+.cal-head h2::first-letter, .lg-day h2::first-letter { text-transform: uppercase; }
 .cal-head .rd-btn { width: 40px; height: 40px; font-size: 1.5rem; background: var(--surface); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .cal-w { text-align: center; font-size: .75rem; font-weight: 800; color: var(--muted); padding-bottom: 2px; }
@@ -618,7 +619,7 @@ body.immersive main { padding-top: 0; }
 
 /* giornata */
 .lg-day { margin: 18px 0 10px; }
-.lg-day h2 { margin: 0; text-transform: capitalize; font-size: 1.35rem; }
+.lg-day h2 { margin: 0; font-size: 1.35rem; }
 .lg-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
 .lg-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .lg-item .grow { flex: 1; min-width: 0; }
@@ -689,7 +690,7 @@ img[data-ph].missing { background: var(--surface-2) url("data:image/svg+xml,%3Cs
 .shop-row .grow { flex: 1; min-width: 0; }
 .shop-row small { display: block; color: var(--muted); font-size: .78rem; }
 .shop-row.done .grow { text-decoration: line-through; opacity: .55; }
-.shop-chk { width: 28px; height: 28px; flex: none; border: 2px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--green); font-weight: 900; cursor: pointer; }
+.shop-chk { width: 28px; height: 28px; flex: none; border: 2px solid color-mix(in srgb, var(--muted) 60%, transparent); border-radius: 8px; background: var(--surface); color: var(--green); font-weight: 900; cursor: pointer; }
 .shop-row.done .shop-chk { border-color: var(--green); background: var(--green-soft); }
 .shop-del { border: 0; background: none; color: var(--muted); font-size: 1rem; cursor: pointer; padding: 4px; }
 .rd-ctas .rd-cook { margin: 14px 0 8px; }
@@ -698,7 +699,7 @@ img[data-ph].missing { background: var(--surface-2) url("data:image/svg+xml,%3Cs
 .ms-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .ms-row .grow { flex: 1; min-width: 0; }
 .ms-row small { display: block; color: var(--green); font-weight: 700; font-size: .78rem; }
-.ms-chk { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border: 2px solid var(--line); border-radius: 50%; color: #fff; font-weight: 900; font-size: .85rem; }
+.ms-chk { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 50%; color: #fff; font-weight: 900; font-size: .85rem; }
 .ms-row.on .ms-chk { background: var(--green); border-color: var(--green); }
 .ms-watch { margin-top: 10px; padding: 8px 12px; border-radius: 12px; background: var(--yellow-soft); }
 .ms-watch summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
@@ -842,7 +843,7 @@ body::before {
 }
 
 /* --- Contenuto: vetro smerigliato più pieno (senza sfocatura, per restare veloce) --- */
-.card, details.group, .lg-item, .lg-add button, .quick a, .stat, .mt-acts a, .wk-slot.full, .react-row button, .lg-pick button, .counter button, .shop-chk, .cal-d, .wk-d, .mh-card {
+.card, details.group, .lg-item, .lg-add button, .quick a, .stat, .mt-acts a, .wk-slot.full, .react-row button, .lg-pick button, .counter button, .cal-d, .wk-d, .mh-card {
   background-color: var(--glass-card); border-color: var(--glass-edge);
   box-shadow: var(--glass-soft-shadow), inset 0 1px 0 var(--glass-rim);
 }
@@ -937,3 +938,34 @@ input:focus, textarea:focus, select:focus { outline: 2px solid color-mix(in srgb
 /* Libri per i genitori */
 .pb-row { padding: 10px 0; border-top: 1px solid var(--line); }
 .pb-row:first-child { border-top: 0; }
+
+/* ---------- Menu a due dosi ---------- */
+.wk-opts { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--glass-edge); border-radius: 18px; background-color: var(--glass-card); color: var(--ink); box-shadow: inset 0 1px 0 var(--glass-rim); font: inherit; font-size: .86rem; font-weight: 600; text-align: left; cursor: pointer; }
+.wk-opts .grow { flex: 1; min-width: 0; }
+.wk-opts .muted { white-space: nowrap; font-size: .8rem; }
+.wk-slot.snack { grid-column: 1 / -1; padding-top: 6px; padding-bottom: 6px; }
+.wk-slot.full.left { background-color: color-mix(in srgb, var(--green-soft) 82%, transparent); }
+.wk-slot .wk-left { color: color-mix(in srgb, var(--green) 80%, var(--ink)); white-space: normal; }
+.wk-slot .wk-cook { color: var(--accent-ink); white-space: normal; }
+.wk-slot .wk-cook.one, .wk-slot .wk-tip { color: var(--muted); white-space: normal; }
+.wk-slots:has(> .wk-slot.full:nth-child(1) + .wk-slot:not(.full)) { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+.wk-info .tag { margin-bottom: 4px; }
+.shop-dept { border-radius: 12px; margin: 12px 0 6px; }
+.food .ms-chk.on { background: var(--green); border-color: var(--green); }
+/* menu di oggi */
+.tm-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.tm-row:first-of-type { border-top: 0; }
+.tm-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.tm-main .grow { flex: 1; min-width: 0; }
+.tm-main b { display: block; font-size: .96rem; line-height: 1.25; font-weight: 650; }
+.tm-main small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.tm-row.done .tm-main { opacity: .6; }
+.tm-ok { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: var(--bg); font-weight: 900; }
+.tm-row .btn.small { flex: none; }
+
+/* ---------- Testi lunghi e avvisi ---------- */
+body { overflow-wrap: anywhere; }
+.grow, .lg-item > *, .ev > * { min-width: 0; }
+.toast { width: max-content; }
+.mh-name { overflow: hidden; text-overflow: ellipsis; }
+.h-date { width: auto; display: inline-block; padding: 3px 8px; font-size: .85rem; border-radius: 10px; min-height: 0; }

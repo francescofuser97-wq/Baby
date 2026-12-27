@@ -16,8 +16,8 @@
     [["Verbano", "Cusio", "Ossola"], "ASL VCO", true], [["Vercelli"], "ASL VC", true], [["Cuneo"], "ASL CN1 o ASL CN2 (Alba-Bra)", false],
     [["Torino"], "ASL Città di Torino, TO3, TO4 o TO5", false], [["Aosta", "Valle d'Aosta", "Vallée d'Aoste"], "Azienda USL Valle d'Aosta", true],
     // Liguria
-    [["Imperia"], "ASL 1 Imperiese", true], [["Savona"], "ASL 2 Savonese", true], [["La Spezia", "Spezia"], "ASL 5 Spezzino", true],
-    [["Genova"], "ASL 3 Genovese o ASL 4 Chiavarese", false],
+    [["Imperia"], "ATS Liguria – area imperiese", true], [["Savona"], "ATS Liguria – area savonese", true], [["La Spezia", "Spezia"], "ATS Liguria – area spezzina", true],
+    [["Genova"], "ATS Liguria – area genovese o chiavarese", false],
     // Trentino-Alto Adige e Friuli Venezia Giulia
     [["Trento", "Trentino"], "Azienda Provinciale per i Servizi Sanitari (APSS)", true], [["Bolzano", "Bozen", "Alto Adige", "Südtirol"], "Azienda Sanitaria dell'Alto Adige", true],
     [["Trieste", "Gorizia"], "ASUGI – Azienda Sanitaria Universitaria Giuliano Isontina", true], [["Udine"], "ASUFC – Azienda Sanitaria Universitaria Friuli Centrale", true],
@@ -72,7 +72,8 @@
           "Montorso Vicentino", "Zermeghedo", "Gambellara", "Sarego", "Alonte", "Orgiano", "Sossano", "Barbarano Mossano", "Longare", "Grumolo delle Abbadesse",
           "Bolzano Vicentino", "Quinto Vicentino", "Monticello Conte Otto", "Costabissara", "Caldogno", "Gambugliano", "Monteviale", "Altissimo", "Crespadoro",
           "San Pietro Mussolino", "Nogarole Vicentino", "Castegnero", "Nanto", "Albettone", "Agugliaro", "Campiglia dei Berici", "Pojana Maggiore", "Asigliano Veneto",
-          "Villaga", "Grisignano di Zocco", "Montegalda", "Montegaldella", "Torri di Quartesolo"]]
+          "Villaga", "Grisignano di Zocco", "Montegalda", "Montegaldella", "Dueville", "Isola Vicentina", "Sandrigo", "Bressanvido", "Pozzoleone",
+          "Val Liona", "Zovencedo"]]
       ],
       fallback: "ULSS 7 Pedemontana o ULSS 8 Berica"
     },

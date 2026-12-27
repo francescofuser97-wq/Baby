@@ -57,7 +57,7 @@ window.GUIDE = [
 <p>Ogni pezzo deve <strong>schiacciarsi facilmente tra il tuo pollice e l'indice</strong>, oppure tra la lingua e il palato.</p>
 <h3>Da tagliare sempre</h3>
 <ul>
-<li>Uva, pomodorini, mirtilli grandi, olive: <strong>in quarti per lungo</strong>.</li>
+<li>Uva, pomodorini, mirtilli grandi, ciliegie: <strong>in quarti per lungo</strong>, senza semi. Le olive, sempre snocciolate, solo dopo l'anno perché sono salate.</li>
 <li>Würstel e salsicce: meglio evitarli. Se proprio, tagliati per lungo e poi a pezzetti, mai a rondelle.</li>
 <li>Mela e carota crude: grattugiate finemente, mai a pezzi.</li>
 <li>Pane: tostato leggermente, in bastoncini (la mollica gommosa fa una palla in bocca).</li>
@@ -80,7 +80,7 @@ window.GUIDE = [
 <p><strong>Cosa fare:</strong> resta calmo e lascialo fare. Il conato è un riflesso che lo protegge: sta imparando.</p></div>
 <div class="col danger"><h3>Soffocamento (emergenza)</h3>
 <ul><li>È <strong>silenzioso</strong>: non tossisce, non piange.</li><li>Non respira, ha lo sguardo spaventato.</li><li>Il colore delle labbra cambia (bluastro).</li></ul>
-<p><strong>Cosa fare:</strong> intervieni subito con le manovre di disostruzione pediatrica e fai chiamare il <strong>112</strong>.</p></div>
+<p><strong>Cosa fare:</strong> intervieni subito con le manovre di disostruzione pediatrica e fai chiamare il <strong>118</strong>.</p></div>
 </div>
 <div class="note">Consiglio di cuore: <strong>fate un corso di disostruzione pediatrica</strong>, tutti e due e magari anche i nonni. Lo organizzano spesso Croce Rossa, associazioni di volontariato e alcuni comuni: dura un paio d'ore e regala tantissima serenità.</div>`
   },
@@ -94,10 +94,10 @@ window.GUIDE = [
 <li><strong>Miele:</strong> mai prima dei 12 mesi, nemmeno sul ciuccio (rischio botulismo).</li>
 <li><strong>Latte vaccino come bevanda:</strong> non prima dei 12 mesi. In piccole quantità nelle preparazioni va bene; yogurt e formaggi freschi sono ok.</li>
 <li><strong>Bevande vegetali di riso:</strong> da evitare nei bambini piccoli.</li>
-<li><strong>Crudi:</strong> niente carne, pesce o uova crudi o poco cotti, né formaggi a latte crudo.</li>
+<li><strong>Crudi:</strong> niente carne, pesce o uova crudi o poco cotti, né formaggi freschi o poco stagionati a latte crudo, fino ad almeno 5 anni (parmigiano e grana vanno bene).</li>
 <li><strong>Pesci grandi predatori</strong> (pesce spada, squalo/verdesca, tonno fresco, luccio): contengono più mercurio.</li>
-<li><strong>Spinaci e bietole:</strong> in piccole quantità, cotti e consumati subito, senza riscaldarli.</li>
-<li><strong>Tè, tisane zuccherate, bibite:</strong> no. Si beve <strong>acqua</strong>.</li>
+<li><strong>Spinaci, bietole e barbabietola:</strong> contengono nitrati. In piccole quantità, cotti e mangiati subito, senza la loro acqua di cottura e senza riscaldarli.</li>
+<li><strong>Tè, tisane (anche di finocchio e anche senza zucchero), bibite:</strong> no. Si beve <strong>acqua</strong>.</li>
 </ul>
 <p>Erbe aromatiche e spezie delicate (basilico, prezzemolo, rosmarino, cannella, curcuma) invece vanno benissimo e aiutano a dare sapore senza sale.</p>`
   },
@@ -125,8 +125,8 @@ window.GUIDE = [
 </ul>
 <h3>Segnali di reazione</h3>
 <ul>
-<li><strong>Chiama il pediatra</strong> se compaiono orticaria o chiazze rosse, gonfiore di labbra o occhi, vomito ripetuto.</li>
-<li><strong>Chiama subito il 112</strong> se ha difficoltà a respirare, tosse insistente o voce rauca, gonfiore di lingua o gola, è pallido o insolitamente sonnolento.</li>
+<li><strong>Senti il pediatra</strong> se compaiono solo qualche pomfo o chiazza rossa e il bimbo sta bene. Non riproporre quel cibo finché non ne avete parlato.</li>
+<li><strong>Chiama subito il 118</strong> se ha difficoltà a respirare, tosse insistente o voce rauca, gonfiore di labbra, lingua o gola, vomito ripetuto, se è pallido, molle o insolitamente sonnolento, o se compaiono insieme più sintomi (per esempio orticaria e vomito).</li>
 </ul>
 <div class="note">Puoi segnare ogni allergene introdotto nel <a href="#/diario">Diario dei cibi</a>.</div>`
   },
@@ -172,7 +172,8 @@ window.GUIDE = [
     sub: "Congelare, conservare, riscaldare",
     html: `
 <ul>
-<li><strong>Cucina in anticipo:</strong> brodo, creme di verdura, legumi e polpette si congelano benissimo nelle vaschette per il ghiaccio. Un cubetto è una porzione.</li>
+<li><strong>Cucina in anticipo:</strong> brodo, creme di verdura, legumi e polpette si congelano benissimo nelle vaschette per il ghiaccio. Un cubetto pesa circa 15-20 g: per una pappa servono 3-4 cubetti di verdura e 1-2 di carne o legumi.</li>
+<li><strong>Due dosi in una volta:</strong> appena cotto, dividi subito la porzione di domani in un contenitore pulito e chiuso, falla raffreddare in fretta (contenitore in acqua fredda) e mettila in frigo entro 1-2 ore; riso e pasta entro un'ora. Il giorno dopo scaldala una volta sola, finché è fumante anche al centro, e lasciala intiepidire. Quello che avanza ancora si butta.</li>
 <li><strong>Etichette:</strong> scrivi cosa c'è e la data. In freezer fino a 1 mese.</li>
 <li><strong>Scongela in frigo</strong> (non a temperatura ambiente) e consuma entro 24 ore.</li>
 <li><strong>Riscalda una sola volta</strong> e butta gli avanzi del piatto in cui ha mangiato.</li>
@@ -257,13 +258,13 @@ window.FOOD_KEYS = {
   zucchina: /zucchin/, finocchio: /finocch/, broccolo: /broccol/, cavolfiore: /cavolfior/, fagiolini: /fagiolin/, piselli: /pisell/,
   porro: /\bporr[oi]\b/, spinaci: /spinac/, bietola: /\bbietol|\bbiete\b|erbette/, pomodoro: /pomodor|passata/, melanzana: /melanzan/,
   peperone: /peperon/, asparagi: /asparag/, verza: /\bverza\b|\bcavol[oi]\b/, carciofo: /carciof/, barbabietola: /barbabietol/, sedano: /\bsedano\b/,
-  mela: /\bmel[ae]\b/, pera: /\bper[ae]\b/, banana: /banan/, cachi: /\bcach[ie]\b|\bkaki\b/, avocado: /avocado/, pesca: /\bpesc(a|he)\b/,
+  mela: /\bmel[ae]\b/, pera: /\bper[ae]\b/, banana: /banan/, cachi: /\bcac(hi|o|he)\b|\bkaki\b/, avocado: /avocado/, pesca: /\bpesc(a|he)\b/,
   albicocca: /albicocc/, prugna: /prugn/, kiwi: /\bkiwi\b/, agrumi: /aranc|mandarin|clementin/, fragole: /fragol/, mirtilli: /mirtill/,
   uva: /\buva\b/, melone: /\bmelone\b/, anguria: /anguria|cocomero/, mango: /\bmango\b/,
   riso: /\briso\b|risott/, mais: /\bmais\b|polenta/, tapioca: /tapioca/, miglio: /\bmiglio\b/, quinoa: /quinoa/, avena: /\bavena\b/,
   grano: /\bpast(a|ina|ine)\b|semolin|semola|cous ?cous|farina(?! di (mais|riso|ceci|avena|miglio))|stelline|ditalini|gnocch|biscott/,
   pane: /\bpane\b|pangrattato|crostin|grissin|fette biscottate|panino/, orzo: /\borzo\b/, farro: /\bfarro\b/,
-  tacchino: /tacchin/, pollo: /\bpollo\b/, coniglio: /conigli/, manzo: /\bmanzo\b|vitell|macinat/, maiale: /maiale|lonza/, agnello: /agnell/,
+  tacchino: /tacchin/, pollo: /\bpollo\b/, coniglio: /conigli/, manzo: /\bmanzo\b|vitell|macinat[oa](?! di (pollo|tacchino|maiale))/, maiale: /maiale|lonza/, agnello: /agnell/,
   merluzzo: /merluzz|nasell|baccala/, platessa: /platess|sogliol/, orata: /\borata\b|branzin/, salmone: /salmon/, trota: /\btrot(a|e)\b/,
   uovo: /\buov[oa]\b|\buova\b|tuorl/, lenticchie: /lenticch/, ceci: /\bceci\b/, fagioli: /\bfagiol[oi]\b|cannellin|borlott/, tofu: /\btofu\b/,
   yogurt: /yogurt/, ricotta: /ricotta/, parmigiano: /parmigian|\bgrana\b/, mozzarella: /mozzarell/, burro: /\bburro\b(?! di)/,
@@ -288,8 +289,8 @@ window.TIPS = [
   { min: 6, max: 10, cat: "Svezzamento", t: "Non restare troppo a lungo sulle pappe lisce: da 7-8 mesi prova a schiacciare con la forchetta invece di frullare." },
   { min: 6, max: 24, cat: "Svezzamento", t: "Mangiate insieme quando potete: il bimbo impara copiando voi, anche a mangiare le verdure!" },
   { min: 6, max: 12, cat: "Svezzamento", t: "Un po' d'acqua nel bicchiere a ogni pasto: all'inizio ne berrà pochissima, ma è un ottimo allenamento." },
-  { min: 6, max: 24, cat: "Salute", t: "I primi dentini arrivano spesso tra i 6 e i 10 mesi. Dal primo dente lavalo due volte al giorno con una traccia di dentifricio al fluoro, quanto un chicco di riso." },
-  { min: 5, max: 12, cat: "Salute", t: "Per le gengive doloranti va bene un massaggio con il dito pulito, o un anello da dentizione raffreddato in frigo (non in freezer)." },
+  { min: 6, max: 24, cat: "Salute", t: "I primi dentini arrivano spesso tra i 6 e i 10 mesi. Dal primo dente lavalo due volte al giorno con una traccia di dentifricio al fluoro (1000 ppm), quanto un chicco di riso." },
+  { min: 5, max: 12, cat: "Salute", t: "Per le gengive doloranti va bene un massaggio con il dito pulito, o un anello da dentizione raffreddato in frigo (non in freezer). Niente gel anestetici e niente collanine d'ambra." },
   { min: 4, max: 12, cat: "Sicurezza", t: "Nanna sicura: fino a 12 mesi sempre a pancia in su, nel suo lettino, senza cuscini, paracolpi o peluche." },
   { min: 5, max: 10, cat: "Sicurezza", t: "Prima che inizi a gattonare, mettiti alla sua altezza e cerca i pericoli: prese, cavi, cassetti, detersivi, angoli dei tavoli, piante." },
   { min: 7, max: 18, cat: "Sicurezza", t: "Cancelletti per le scale, blocca-cassetti e detersivi in alto: è ora di mettere la casa a prova di esploratore." },
@@ -326,7 +327,7 @@ window.MILESTONES = [
   ]},
   { min: 9, max: 12, t: "9-12 mesi", items: [
     "Si tira su in piedi aggrappandosi ai mobili",
-    "Cammina tenendosi al divano o con le mani",
+    "Cammina tenendosi al divano o tenuto per mano",
     "Prende piccoli pezzi con pollice e indice (pinza)",
     "Indica le cose, fa «ciao» e batte le mani",
     "Capisce parole semplici e il «no»",

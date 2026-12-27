@@ -71,7 +71,7 @@ window.MONTH_GUIDE = [
     m: 8, to: 8, t: "8 mesi", intro: "Il periodo dell'angoscia da separazione, e spesso della seconda regressione del sonno.",
     items: [
       { e: "🥺", t: "Angoscia da separazione", expect: "Tra gli 8 e i 10 mesi può piangere quando ti allontani o avere paura degli estranei. È un segno che ha capito quanto sei importante.", how: "Saluta sempre prima di uscire, con un rituale breve e sereno, e mantieni la promessa del ritorno. Evita di sparire di nascosto. Dai tempo agli estranei di avvicinarsi." },
-      { e: "🌙", t: "La regressione degli 8-10 mesi", expect: "Si sveglia di più, a volte si mette seduto o in piedi nel lettino e non sa tornare giù. Spesso coincide con gattonamento, ansia da separazione e nuovi dentini.", how: "Di giorno fagli fare pratica a sedersi e tornare giù. Di notte rassicuralo con poche parole e gesti sempre uguali. Abbassa la rete del lettino appena inizia a tirarsi su." },
+      { e: "🌙", t: "La regressione degli 8-10 mesi", expect: "Si sveglia di più, a volte si mette seduto o in piedi nel lettino e non sa tornare giù. Spesso coincide con gattonamento, ansia da separazione e nuovi dentini.", how: "Di giorno fagli fare pratica a sedersi e tornare giù. Di notte rassicuralo con poche parole e gesti sempre uguali. Abbassa la rete del lettino al punto più basso prima che impari a tirarsi in piedi." },
       { e: "🍽️", t: "Mangia sempre più da solo", expect: "Vuole prendere il cibo con le mani e il cucchiaio.", how: "Lascialo fare: pasticciare fa parte dell'imparare." }
     ]
   },
@@ -79,7 +79,7 @@ window.MONTH_GUIDE = [
     m: 9, to: 9, t: "9 mesi", intro: "Mani più abili, primi gesti per comunicare.",
     items: [
       { e: "🤏", t: "La presa a pinza", expect: "Raccoglie pezzetti piccoli con pollice e indice.", how: "Offri pezzetti morbidi grandi come un cece, sempre con te accanto." },
-      { e: "👉", t: "Indica", expect: "Indica le cose che vuole o che lo incuriosiscono.", how: "Rispondi nominando ciò che indica: «Sì, è il cane!»" },
+      { e: "👉", t: "I primi gesti", expect: "Allunga le braccia, tende la mano verso ciò che vuole. Il dito che indica arriva di solito tra i 10 e i 14 mesi.", how: "Rispondi nominando ciò che guarda o vuole: «Sì, è il cane!»" },
       { e: "📋", t: "Bilancio di salute dei 9 mesi", expect: "Il pediatra controlla crescita, alimentazione e sviluppo.", how: "Prepara le domande nella sezione Salute dell'app." }
     ]
   },
@@ -95,7 +95,7 @@ window.MONTH_GUIDE = [
     m: 11, to: 11, t: "11 mesi", intro: "Gesti, parole in arrivo e voglia di autonomia.",
     items: [
       { e: "👋", t: "Ciao ciao e battimani", expect: "Fa «ciao», batte le mani, imita i vostri gesti.", how: "Canzoni con i gesti e filastrocche: le trovi nella sezione Libri." },
-      { e: "💉", t: "Vaccinazioni degli 11 mesi", expect: "Terze dosi di esavalente e pneumococco.", how: "Controlla l'agenda e la lettera della ULSS." },
+      { e: "💉", t: "Vaccinazioni degli 11 mesi", expect: "Terze dosi di esavalente e pneumococco.", how: "Controlla l'agenda e la lettera dell'azienda sanitaria." },
       { e: "🥤", t: "Bicchiere", expect: "Prova a bere da solo.", how: "Bicchiere aperto o con cannuccia a ogni pasto." }
     ]
   },
@@ -103,7 +103,7 @@ window.MONTH_GUIDE = [
     m: 12, to: 12, t: "12 mesi", intro: "Buon primo compleanno! Un anno di enormi conquiste.",
     items: [
       { e: "👣", t: "I primi passi", expect: "Molti bambini camminano tra i 9 e i 18 mesi: è un intervallo molto ampio.", how: "Scarpe solo per uscire; in casa, a piedi nudi o con calze antiscivolo." },
-      { e: "🥛", t: "Latte vaccino", expect: "Dopo l'anno il latte vaccino intero può diventare una bevanda.", how: "Senza esagerare: circa 2 tazze al giorno, così resta spazio per gli altri cibi ricchi di ferro." },
+      { e: "🥛", t: "Latte vaccino", expect: "Dopo l'anno il latte vaccino intero può diventare una bevanda.", how: "Senza esagerare: circa 200-400 ml al giorno in tutto, così resta spazio per i cibi ricchi di ferro." },
       { e: "😴", t: "Da 2 a 1 riposino", expect: "Tra i 12 e i 18 mesi molti bimbi passano a un solo riposino dopo pranzo. Nel passaggio può essere più stanco e nervoso.", how: "Anticipa un po' la nanna serale nei giorni in cui salta il riposino." }
     ]
   },

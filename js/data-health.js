@@ -3,10 +3,10 @@
 /* Percorso guidato degli allergeni: ordine suggerito (modificabile col pediatra).
    food = cibo del diario usato per registrarlo. */
 window.ALLERGEN_PLAN = [
-  { k: "latte", food: "yogurt", how: "2-3 cucchiai di yogurt intero bianco, oppure 1 cucchiaino di parmigiano nella pappa.", recipe: "cachi-yogurt" },
+  { k: "latte", food: "yogurt", how: "2-3 cucchiai di yogurt intero bianco, oppure 1 cucchiaino di parmigiano nella pappa. Se prende il latte in formula, le proteine del latte le conosce già: qui segni yogurt e formaggi.", recipe: "cachi-yogurt" },
   { k: "glutine", food: "grano", how: "1-2 cucchiai di pastina o semolino cotti nel brodo vegetale.", recipe: "pastina-brodo" },
   { k: "uovo", food: "uovo", how: "Inizia con un cucchiaino di uovo sodo (ben cotto) schiacciato nella pappa, oppure una strisciolina di frittatina al forno.", recipe: "frittatina-forno" },
-  { k: "pesce", food: "merluzzo", how: "30-40 g di merluzzo o nasello cotto a vapore, senza lische.", recipe: "merluzzo-patate" },
+  { k: "pesce", food: "merluzzo", how: "La prima volta 1-2 cucchiaini di merluzzo o nasello cotto a vapore, senza lische; poi, se va bene, 30-40 g.", recipe: "merluzzo-patate" },
   { k: "arachidi", food: "arachidi", how: "¼ di cucchiaino di crema di arachidi 100% liscia, sciolta in acqua tiepida e mescolata allo yogurt o alla pappa.", recipe: "yogurt-arachidi" },
   { k: "sesamo", food: "sesamo", how: "½ cucchiaino di tahina nella pappa, oppure un cucchiaino di hummus.", recipe: "hummus" },
   { k: "frutta-guscio", food: "frutta-guscio", how: "¼ di cucchiaino di crema di mandorle o di nocciole 100% (senza zucchero), sciolta nella pappa o nello yogurt. Mai frutta secca intera o a pezzi.", recipe: null },
@@ -27,9 +27,10 @@ window.CHECKUPS = [
 
 /* Vaccinazioni: calendario indicativo nazionale (PNPV). La ULSS invia la lettera con data e ora. */
 window.VACCINES = [
-  { id: "v3", m: 2, t: "Dal 3° mese di vita", items: ["Esavalente – 1ª dose", "Pneumococco – 1ª dose", "Rotavirus (per bocca)", "Meningococco B"] },
-  { id: "v5", m: 4, t: "Intorno ai 5 mesi", items: ["Esavalente – 2ª dose", "Pneumococco – 2ª dose", "Rotavirus", "Meningococco B"] },
-  { id: "vflu", m: 6, t: "Dai 6 mesi, ogni autunno", items: ["Antinfluenzale (consigliata e gratuita nei bambini piccoli: chiedi al pediatra)"] },
+  { id: "v3", m: 2, t: "Dal 3° mese di vita (2 mesi compiuti)", items: ["Esavalente – 1ª dose", "Pneumococco – 1ª dose", "Rotavirus (per bocca)", "Meningococco B"] },
+  { id: "v5", m: 4, t: "Dal 5° mese di vita (4 mesi compiuti)", items: ["Esavalente – 2ª dose", "Pneumococco – 2ª dose", "Rotavirus", "Meningococco B"] },
+  { id: "vflu", m: 6, t: "Dai 6 mesi, ogni autunno", items: ["Antinfluenzale: gratuita dai 6 mesi ai 6 anni. La prima volta di solito servono 2 dosi a 4 settimane di distanza: chiedi al pediatra"] },
+  { id: "vrs", m: 0, season: true, t: "Protezione dalla bronchiolite (virus sinciziale)", items: ["Un'iniezione di anticorpo, gratuita nel primo inverno. In Veneto per il 2026-27 riguarda anche i nati da aprile a settembre 2026, dal pediatra: se non l'ha ancora fatta, chiedi adesso"] },
   { id: "v11", m: 11, t: "Intorno agli 11-13 mesi", items: ["Esavalente – 3ª dose", "Pneumococco – 3ª dose"] },
   { id: "v13", m: 13, t: "Intorno ai 13-15 mesi", items: ["Morbillo, parotite, rosolia, varicella (MPRV)", "Meningococco ACWY", "Meningococco B – richiamo"] },
   { id: "v6y", m: 72, t: "Intorno ai 5-6 anni", items: ["Richiami: difterite, tetano, pertosse, polio", "Richiamo MPRV"] }
@@ -52,7 +53,9 @@ window.QUESTION_IDEAS = [
 
 /* Numeri utili. tel senza spazi per il link di chiamata. */
 window.EMERGENCY_NUMBERS = [
-  { t: "Emergenza", sub: "Ambulanza, emergenza sanitaria", tel: "112", e: "🚑", main: true },
+  { t: "Emergenza sanitaria", sub: "Ambulanza, 24 ore su 24", tel: "118", e: "🚑", main: true },
+  { t: "Numero unico di emergenza", sub: "Dove la centrale unica è attiva passa subito la chiamata al 118; altrove, come in gran parte del Veneto, per l'ambulanza fai prima con il 118", tel: "112", e: "🆘" },
+  { t: "Guardia medica e cure non urgenti", sub: "Numero gratuito, dove è attivo (nell'ULSS 8 Berica sì)", tel: "116117", e: "🌙" },
   { t: "Centro Antiveleni – Niguarda Milano", sub: "Attivo 24 ore su 24, anche per i bambini", tel: "0266101029", show: "02 6610 1029", e: "☠️" },
   { t: "Centro Antiveleni – Verona", sub: "Numero verde, 24 ore su 24", tel: "800011858", show: "800 011 858", e: "☠️" }
 ];
@@ -64,32 +67,35 @@ window.EMERGENCY_GUIDE = [
 <p><b>Se tossisce, piange o fa rumore:</b> l'aria passa. Non intervenire, lascialo tossire e resta accanto a lui.</p>
 <p><b>Se non riesce a tossire, piangere o respirare:</b></p>
 <ol class="steps">
-<li>Fai chiamare subito il <b>112</b> (o chiamalo tu in vivavoce).</li>
+<li>Fai chiamare subito il <b>118</b> (o chiamalo tu in vivavoce).</li>
 <li><b>5 colpi sulla schiena:</b> mettilo a pancia in giù sul tuo avambraccio, con la testa più in basso del corpo, sostenendogli la mandibola con la mano. Con il palmo dai 5 colpi decisi tra le scapole.</li>
-<li><b>5 compressioni sul torace:</b> giralo a pancia in su sull'altro avambraccio, sempre con la testa più in basso. Con due dita al centro del torace, appena sotto la linea dei capezzoli, fai 5 compressioni spingendo in profondità per circa un terzo del torace.</li>
+<li><b>5 compressioni sul torace:</b> giralo a pancia in su sulle tue cosce, con la testa più in basso del torace. Abbraccia il torace con le due mani e appoggia i <b>due pollici</b> al centro, appena sotto la linea dei capezzoli: 5 compressioni decise, profonde circa un terzo del torace. Sotto l'anno <b>mai</b> compressioni sulla pancia.</li>
 <li>Controlla la bocca: togli l'oggetto <b>solo se lo vedi</b>. Mai infilare le dita alla cieca.</li>
 <li><b>Ripeti</b> 5 colpi e 5 compressioni finché l'oggetto esce o arrivano i soccorsi.</li>
-<li>Se perde coscienza: mettilo su una superficie rigida e inizia la rianimazione come imparato al corso, seguendo le istruzioni dell'operatore del 112.</li>
-</ol>`
+<li>Se perde coscienza: mettilo su una superficie rigida, chiama il <b>118</b> se non l'hai già fatto e inizia subito la rianimazione: 5 ventilazioni, poi 30 compressioni e 2 ventilazioni, seguendo l'operatore.</li>
+</ol>
+<p class="small muted">Le linee guida aggiornate (ERC 2025, Italian Resuscitation Council) usano i due pollici con le mani attorno al torace; nei video e nei corsi meno recenti si vedono ancora le due dita.</p>`
   },
   {
     id: "soffocamento-bambino", e: "🧒", t: "Soffocamento: bambino sopra 1 anno",
     html: `
 <ol class="steps">
-<li>Se tossisce, incoraggialo a tossire. Se non respira, fai chiamare il <b>112</b>.</li>
+<li>Se tossisce, incoraggialo a tossire. Se non respira, fai chiamare il <b>118</b>.</li>
 <li><b>5 colpi tra le scapole</b>, con il bambino piegato in avanti.</li>
 <li><b>5 compressioni addominali</b> (manovra di Heimlich): mettiti dietro di lui, con il pugno sopra l'ombelico e l'altra mano sopra il pugno, e spingi verso l'interno e verso l'alto.</li>
 <li>Alterna 5 colpi e 5 compressioni finché l'oggetto esce o arrivano i soccorsi.</li>
+<li>Se perde coscienza: stendilo a terra, chiama il <b>118</b> e inizia la rianimazione (5 ventilazioni, poi 30 compressioni e 2 ventilazioni), seguendo l'operatore.</li>
+<li>Dopo le compressioni addominali va sempre fatto visitare in pronto soccorso, anche se sta bene.</li>
 </ol>`
   },
   {
-    id: "quando-112", e: "🚨", t: "Quando chiamare subito il 112",
+    id: "quando-112", e: "🚨", t: "Quando chiamare subito il 118",
     html: `
 <ul>
 <li>Fa fatica a respirare: respiro molto veloce, rientramenti tra le costole, labbra bluastre.</li>
 <li>È molto sonnolento, difficile da svegliare, «molle», o ha una convulsione.</li>
 <li>Ha macchie sulla pelle che <b>non scompaiono</b> premendoci sopra un bicchiere di vetro.</li>
-<li>Reazione allergica con gonfiore di labbra o lingua, tosse insistente, voce rauca o difficoltà a respirare.</li>
+<li>Reazione allergica con gonfiore di labbra, lingua o gola, tosse insistente, voce rauca, difficoltà a respirare, vomito ripetuto, o con più sintomi insieme (per esempio orticaria e vomito).</li>
 <li>Dopo una caduta: perde i sensi, vomita più volte, è insolitamente sonnolento o irritabile.</li>
 </ul>`
   },
@@ -100,6 +106,9 @@ window.EMERGENCY_GUIDE = [
 <li><b>Sotto i 3 mesi</b> una febbre da 38 °C in su va sempre valutata subito: chiama il pediatra o vai in pronto soccorso.</li>
 <li>Più che il numero sul termometro conta <b>come sta</b> il bambino: se gioca e beve, di solito si può aspettare il pediatra.</li>
 <li>Il paracetamolo si dà in base al <b>peso</b>, con le dosi indicate dal pediatra. Niente aspirina ai bambini.</li>
+<li>L'ibuprofene si può usare solo dopo i 3 mesi e se lo indica il pediatra; mai con la varicella o se è disidratato. Non alternare i due farmaci di tua iniziativa.</li>
+<li><b>Tra 3 e 6 mesi</b> con più di 39 °C va visitato in tempi brevi.</li>
+<li><b>Convulsione con la febbre:</b> mettilo su un fianco, non bloccarlo, niente in bocca, guarda l'orologio e chiama il <b>118</b>.</li>
 <li>Offri spesso il latte e controlla che bagni i pannolini.</li>
 <li>Chiama il pediatra se la febbre dura più di 2-3 giorni, se beve poco, o se il bambino ti sembra «diverso dal solito».</li>
 </ul>`
@@ -108,7 +117,7 @@ window.EMERGENCY_GUIDE = [
     id: "ingestione", e: "🧴", t: "Ha ingerito qualcosa di pericoloso",
     html: `
 <ul>
-<li>Chiama subito il <b>Centro Antiveleni</b> (numeri qui sopra) o il 112.</li>
+<li>Chiama subito il <b>Centro Antiveleni</b> (numeri qui sopra) o il 118.</li>
 <li><b>Non farlo vomitare</b> e non dargli latte o altro senza indicazioni.</li>
 <li>Tieni in mano la confezione del prodotto: ti chiederanno il nome e la composizione.</li>
 <li>Pile a bottone e calamite sono emergenze anche se il bambino sta bene: vai subito in pronto soccorso.</li>
@@ -170,7 +179,7 @@ window.CARE_GUIDES = [
 <ol class="steps">
 <li>Sdraia il bimbo sulla schiena con la <b>testa girata di lato</b>, oppure su un fianco. Tieni ferma la testa con delicatezza.</li>
 <li>Appoggia la punta della fialetta all'ingresso della <b>narice che sta in alto</b>.</li>
-<li>Spremi con un gesto deciso (2-5 ml): il liquido entra e esce dall'altra narice, portando via il muco.</li>
+<li>Spremi con un gesto deciso (2-5 ml): il liquido entra ed esce dall'altra narice, portando via il muco.</li>
 <li>Rimettilo seduto, pulisci il nasino e coccolalo.</li>
 <li>Gira la testa dall'altro lato e ripeti nell'altra narice.</li>
 </ol>
@@ -230,14 +239,14 @@ window.CARE_GUIDES = [
 <li>Tieni il ditino e premi un po' il polpastrello per allontanarlo dall'unghia.</li>
 <li>Mani: segui la forma arrotondata del dito. Piedi: taglia <b>dritto</b>.</li>
 </ol>
-<p>Se tagli un pochino la pelle e esce una goccia di sangue, premi con una garza pulita: si ferma in fretta.</p>`
+<p>Se tagli un pochino la pelle ed esce una goccia di sangue, premi con una garza pulita: si ferma in fretta.</p>`
   }
 ];
 
 /* Video scelti per le emergenze */
 window.EMERGENCY_VIDEOS = [
   { id: "d7088oX4VKc", t: "Manovre salvavita pediatriche", src: "Croce Rossa Italiana" },
-  { id: "uwo8RleF2GY", t: "Lattante (0-12 mesi): manovre di disostruzione delle vie aeree", src: "Video formativo" }
+  { id: "uwo8RleF2GY", t: "Lattante (0-12 mesi): manovre di disostruzione delle vie aeree", src: "Video formativo · oggi per il lattante si usano i due pollici" }
 ];
 
 /* Libri per i genitori: titoli noti e reperibili in italiano (in biblioteca o in libreria) */
@@ -279,7 +288,7 @@ window.MILESTONE_GEAR = [
     "Copriprese e blocca-ante per i mobili bassi (detersivi e farmaci sempre in alto)",
     "Cancelletti in cima e in fondo alle scale",
     "Mobili fissati al muro (librerie, cassettiere, TV): si arrampicherà",
-    "Seggiolino auto del gruppo successivo quando supera altezza o peso dell'ovetto (verso i 12-15 mesi, controlla le indicazioni del seggiolino)"
+    "Seggiolino auto più grande quando supera altezza o peso dell'ovetto. Contromarcia almeno fino a 15 mesi (norma R129), meglio oltre; sotto i 4 anni è obbligatorio il dispositivo antiabbandono"
   ],
   [
     "Fermaporte per non schiacciarsi le dita",

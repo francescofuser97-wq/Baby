@@ -1,6 +1,6 @@
 /* Service worker: rende l'app disponibile anche offline.
    Quando modifichi l'app, aumenta CACHE per far scaricare la nuova versione. */
-const CACHE = "piccoli-passi-v33";
+const CACHE = "piccoli-passi-v34";
 const ASSETS = [
   "./",
   "./index.html",
@@ -12,7 +12,10 @@ const ASSETS = [
   "./js/data-recipes.js",
   "./js/data-bimby.js",
   "./js/data-recipes-more.js",
+  "./js/data-dosi.js",
   "./js/data-guide.js",
+  "./js/quantita.js",
+  "./js/pdf.js",
   "./js/data-activities.js",
   "./js/data-health.js",
   "./js/data-growth.js",

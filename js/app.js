@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "5.5.0";
+  const VERSION = "5.6.0";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -70,8 +70,11 @@
   let videos = S.get("videos", {});
   let home = S.get("home", null);
   let shop = S.get("shop", []);
+  function loadShared() {
+    favs = S.get("favs", {}); myEvents = S.get("myEvents", []); videos = S.get("videos", {}); contacts = S.get("contacts", {}); home = S.get("home", null); shop = S.get("shop", []);
+  }
   function switchKid(id) {
-    activeKid = id; raw.set("activeKid", id); loadKid();
+    activeKid = id; raw.set("activeKid", id); loadKid(); ui.wStart = ui.dSel = ui.dMon = ui.rDose = null;
   }
   const kidAge = k => { const keep = settings; settings = k; const a = age(); settings = keep; return a; };
   const ui = { apptScope: "kid", rAge: "ora", rCat: "tutte", rSeason: false, rFav: false, rQ: "", aArea: "tutte", aAll: false, playTab: "giochi", evTab: "prossimi", fQ: "", openCats: {}, healthTab: "agenda", gMetric: "weight" };
@@ -111,6 +114,7 @@
   }
   const ageM = () => { const a = age(); return a ? a.m : 6; };
   const name = () => (settings && settings.name ? esc(settings.name) : "Il tuo bimbo");
+  const nameMid = () => (settings && settings.name ? esc(settings.name) : "il tuo bimbo");   // a metà frase
   const ofName = () => (settings && settings.name ? esc(settings.name) : "tuo figlio");   // dopo «di», «per», «a»
   function ageText(a) {
     if (!a) return "";
@@ -148,15 +152,36 @@
 
   /* ---------------- Sheet (pannello dal basso) ---------------- */
   function openSheet(html) {
-    sheet.innerHTML = html; sheet.hidden = false; sheetBackdrop.hidden = false;
-    document.body.style.overflow = "hidden";
+    sheet.innerHTML = html; sheet.hidden = false; sheetBackdrop.hidden = false; sheet.scrollTop = 0; sheetDirty = false;
+    document.body.style.overflow = "hidden"; guardBack();
     const f = sheet.querySelector("[autofocus]"); if (f) setTimeout(() => f.focus(), 50);
   }
+  let sheetDirty = false;   // nel pannello è stato scritto qualcosa non ancora salvato
+  sheet.addEventListener("input", e => { if (e.target.closest("form")) sheetDirty = true; });
+  // Chiusura «per sbaglio» (tocco fuori, Indietro, Esc): se c'è qualcosa di scritto si chiede prima
+  function leaveSheet() {
+    if (sheetDirty && !confirm("Chiudere senza salvare?")) return false;
+    closeSheet(); return true;
+  }
+  /* Il tasto Indietro del telefono chiude il pannello o la modalità cucina invece di lasciare la pagina: all'apertura si
+     aggiunge un passo alla cronologia (state.ov), che si salta da solo se il pannello è già stato chiuso in altro modo. */
+  let atOv = !!(history.state && history.state.ov), curHash = location.hash;
+  function guardBack() {
+    if (!(history.state && history.state.ov)) history.pushState({ ov: 1 }, "", location.href);
+    atOv = true;
+  }
+  window.addEventListener("popstate", () => {
+    const was = atOv; atOv = !!(history.state && history.state.ov);
+    if (!was || atOv || location.hash !== curHash) return;
+    if (!sheet.hidden) { if (!leaveSheet() || cook) guardBack(); }
+    else if (cook) closeCook();
+    else history.back();
+  });
   function closeSheet() {
-    sheet.hidden = true; sheetBackdrop.hidden = true; sheet.innerHTML = ""; document.body.style.overflow = "";
+    sheetDirty = false; sheet.hidden = true; sheetBackdrop.hidden = true; sheet.innerHTML = ""; document.body.style.overflow = "";
     if (pendingRender) { pendingRender = false; render(true); }
   }
-  sheetBackdrop.addEventListener("click", closeSheet);
+  sheetBackdrop.addEventListener("click", leaveSheet);
 
   /* ---------------- Install (Android / iPhone) ---------------- */
   let deferredPrompt = null;
@@ -197,10 +222,11 @@
     return h && h.some(([v]) => v === view) ? `<nav class="hubnav" aria-label="Sottosezioni">${h.map(([v, l]) => `<a href="#/${v}" class="${v === view ? "on" : ""}">${l}</a>`).join("")}</nav>` : "";
   };
 
+  const safeDecode = x => { try { return decodeURIComponent(x); } catch (e) { return x; } };   // un indirizzo copiato a metà non deve bloccare l'app
   function parseRoute() {
     const h = location.hash.replace(/^#\/?/, "");
     const [view, id] = h.split("/");
-    return { view: view || "oggi", id: id ? decodeURIComponent(id) : null };
+    return { view: view || "oggi", id: id ? safeDecode(id) : null };
   }
 
   function viewHtml(r) {
@@ -242,7 +268,20 @@
   function render(keepScroll) {
     const r = parseRoute();
     const y = window.scrollY;
-    app.innerHTML = viewHtml(r);
+    // stessa pagina ridisegnata: restano com'erano i gruppi aperti e le file di filtri fatte scorrere
+    const groups = () => { const n = {}; return [...app.querySelectorAll("details")].map(d => { const x = d.querySelector("summary"), k = x ? x.textContent.replace(/[\d\s()/]+/g, " ").trim() : ""; n[k] = (n[k] || 0) + 1; return [k + "#" + n[k], d]; }); };
+    const open = {}, hs = [];
+    if (keepScroll) {
+      groups().forEach(([k, d]) => { open[k] = d.open; });
+      app.querySelectorAll(".chips").forEach(c => hs.push(c.scrollLeft));
+    }
+    app.innerHTML = viewHtml(r); touched = false;
+    if (keepScroll) groups().forEach(([k, d]) => { if (k in open && d.open !== open[k]) d.open = open[k]; });
+    app.querySelectorAll(".chips").forEach((c, i) => {
+      const on = c.querySelector(".on");
+      if (hs[i]) c.scrollLeft = hs[i];
+      else if (on && on.offsetLeft + on.offsetWidth > c.clientWidth - 8) c.scrollLeft = on.offsetLeft - c.clientWidth / 2 + on.offsetWidth / 2;
+    });
     hydratePhotos();
     hydrateDiaryPhotos(app);
     wireCarousel(app);
@@ -277,8 +316,21 @@
     else location.hash = PARENT[r.view] || "#/oggi";
   }
   document.getElementById("btnBack").addEventListener("click", goBack);
-  window.addEventListener("hashchange", () => { try { sessionStorage.setItem("pp.nav", "1"); } catch (e) { /* memoria bloccata */ } closeSheet(); if (cook) closeCook(); render(false); });
+  window.addEventListener("hashchange", ev => { if (/#\/diario/.test(ev.oldURL || "") && !/#\/diario/.test(location.hash)) ui.dSel = ui.dMon = null; try { sessionStorage.setItem("pp.nav", "1"); } catch (e) { /* memoria bloccata */ } closeSheet(); if (cook) closeCook(); landed(); });
+  // Posizione nella pagina: tornando indietro si ritrova il punto in cui si era (es. l'elenco delle ricette)
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const trail = [{ h: location.hash, y: 0 }];
+  let toTop = false;
+  document.querySelector(".tabbar").addEventListener("click", () => { toTop = true; });
+  function landed() {
+    const h = location.hash, prev = trail[trail.length - 2];
+    curHash = h; atOv = !!(history.state && history.state.ov);
+    if (prev && prev.h === h) { trail.pop(); render(false); if (!toTop) window.scrollTo(0, prev.y); }
+    else { trail.push({ h, y: 0 }); if (trail.length > 40) trail.shift(); render(false); }
+    toTop = false;
+  }
   window.addEventListener("scroll", () => document.querySelector(".topbar").classList.toggle("scrolled", window.scrollY > 4), { passive: true });
+  window.addEventListener("scroll", () => { const t = trail[trail.length - 1]; if (t.h === location.hash) t.y = window.scrollY; }, { passive: true });
 
   /* ---------------- Profili dei figli ---------------- */
   const KID_COLORS = ["#D9654A", "#4E8A6E", "#3F72A8", "#7559B3", "#C0517A", "#B7860F"];
@@ -510,16 +562,20 @@
     };
     const ok = d => d >= 1 && d <= 31;
     // «dal 31 ottobre al 2 novembre», «sabato 31 ottobre e domenica 1 novembre»
-    let m = t.match(new RegExp("\\b" + WD + N + "\\s+" + mesi + CONN + WD + N + "\\s+" + mesi + "\\b"));
+    let m = t.match(new RegExp("\\b" + WD + N + "\\s+" + mesi + "(?:\\s+20\\d\\d)?" + CONN + WD + N + "\\s+" + mesi + "\\b"));
     if (m && ok(+m[1]) && ok(+m[3])) {
       const st = mk(+m[1], mesiN.indexOf(m[2])); let en = new Date(st.getFullYear(), mesiN.indexOf(m[4]), +m[3]);
       if (en < st) en = new Date(st.getFullYear() + 1, en.getMonth(), en.getDate());
+      // «dal 18 ottobre al 10 gennaio» letto a gennaio: è la rassegna già in corso, non quella dell'anno prossimo
+      const p1 = d => new Date(d.getFullYear() - 1, d.getMonth(), d.getDate());
+      if (st > base && p1(en) >= base && p1(st) <= base) return { start: iso(p1(st)), end: iso(p1(en)) };
       return { start: iso(st), end: iso(en) };
     }
     // «25 ottobre», «dal 7 al 9 novembre», «da sabato 17 a domenica 25 ottobre», «dal 9 all'11 ottobre», «il 17 e il 18 ottobre»
     m = t.match(new RegExp("\\b" + WD + N + "(?:" + CONN + WD + N + ")?\\s+" + mesi + "\\b"));
     if (m && ok(+m[1])) {
       const mo = mesiN.indexOf(m[3]), a = +m[1], b = m[2] ? +m[2] : null, st = mk(a, mo);
+      if (!b && st > base && /\bfino (?:al|all')\s*$/.test(t.slice(0, m.index))) return { start: iso(base), end: iso(st) };   // «mostra fino al 6 gennaio»: è già aperta
       return { start: iso(st), end: b && b > a && b <= 31 ? iso(new Date(st.getFullYear(), mo, b)) : "" };
     }
     m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?\b(?!\s*(?:anni|mesi|a\b))/);
@@ -550,7 +606,7 @@
     return n >= 2 && n / Math.min(a.w.size, b.w.size) >= 0.6 && (!a.ev || !b.ev || a.ev.start === b.ev.start);
   }
   let feedLoading = false;
-  const FEED_V = 3;
+  const FEED_V = 4;
   async function loadFeed(force) {
     const h = homeOf();
     if (!h || feedLoading) return;
@@ -617,18 +673,24 @@
   }
   const isOngoing = e => e.start && e.end && parseISO(e.start) <= today0();
 
+  // Evento senza data precisa («novembre 2026, da confermare»): si toglie quando il periodo è passato
+  function tbdOver(e, updated) {
+    const w = normTxt(e.when || ""), now = today0(), y = Number((w.match(/20\d\d/) || [])[0]) || (updated ? parseISO(updated).getFullYear() : now.getFullYear());
+    const ms0 = Array.from({ length: 12 }, (_, i) => i).filter(i => w.includes(normTxt(fmt(new Date(2026, i, 15), { month: "long" }))));
+    return y < now.getFullYear() || (y === now.getFullYear() && ms0.length > 0 && Math.max(...ms0) < now.getMonth());
+  }
   function upcomingEvents() {
     const t = today0();
     const official = packList("events").filter(e => e.start).map(e => Object.assign({ mine: false }, e));
     const mine = myEvents.map(e => Object.assign({ mine: true, e: "⭐" }, e));
     return official.concat(mine, newsEvents())
-      .filter(e => e.start && parseISO(e.end || e.start) >= t && withinKm(e))
+      .filter(e => e.start && parseISO(e.end || e.start) >= t && (e.mine || withinKm(e)))
       .sort((a, b) => a.start.localeCompare(b.start));
   }
 
   function healthTodayCard() {
     const t = today0(), a = age();
-    const ap = appts.filter(x => parseISO(x.date) >= t).sort((x, y) => x.date.localeCompare(y.date))[0];
+    const ap = appts.filter(x => x.date > iso(t) || (x.date === iso(t) && (!x.time || toMin(x.time) >= toMin(nowHM()) - 60))).sort((x, y) => (x.date + (x.time || "")).localeCompare(y.date + (y.time || "")))[0];
     if (ap && daysBetween(t, parseISO(ap.date)) <= 14) {
       const n = daysBetween(t, parseISO(ap.date));
       return `<a class="card tint-blue" href="#/salute"><div class="card-kicker">📅 Prossimo appuntamento</div><h3>${esc(ap.t || APPT_TYPES[ap.type])}</h3>
@@ -636,9 +698,12 @@
     }
     if (!a) return "";
     const items = CHECKUPS.map(c => ({ id: "c:" + c.id, t: c.t, sub: c.d, m: c.m }))
-      .concat(VACCINES.map(v => ({ id: "v:" + v.id, t: "Vaccinazioni: " + v.items.join(", "), sub: v.t, m: v.m })));
+      .concat(vaccineList(a).filter(v => !v.season).map(v => ({ id: "v:" + v.id, t: "Vaccinazioni: " + v.items.join(", "), sub: v.t, m: v.m })));
     const due = items.filter(i => !health[i.id]).map(i => Object.assign(i, { due: addMonths(a.birth, i.m) }))
       .filter(i => { const d = daysBetween(t, i.due); return d <= 30 && d >= -30; }).sort((x, y) => x.due - y.due)[0];
+    const vr = VACCINES.find(v => v.season);
+    if (!due && vr && !health["v:" + vr.id] && t >= dueDate(vr, a.birth) && t <= seasonEnd(vr, a.birth)) return `<div class="card tint-blue"><div class="card-kicker">🫁 Questo inverno</div><h3>${esc(vr.t)}</h3>
+      <p class="small">${esc(vr.items[0])}</p><div class="btn-row"><button class="btn small" data-act="h-toggle" data-id="v:${vr.id}">Già fatto ✅</button><button class="btn ghost small" data-act="q-add" data-q="Ha diritto all'anticorpo contro il virus sinciziale (bronchiolite) questo inverno?">Chiedilo al pediatra</button></div></div>`;
     if (!due) return "";
     return `<a class="card tint-blue" href="#/salute"><div class="card-kicker">🩺 In arrivo</div><h3>${esc(due.t)}</h3>
       <p class="small">Intorno ${dayPrep(due.due, "al")}${fmt(due.due, { day: "numeric", month: "long" })}. Prenota e segnalo nell'agenda: ${esc(due.sub)}</p></a>`;
@@ -693,6 +758,7 @@
       </a><label class="mh-cam" aria-label="${settings.photo ? "Cambia la foto" : "Aggiungi una foto"}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg><input type="file" accept="image/*" data-act="kid-photo" hidden></label></div>` : ""}
 
       ${sleepLiveCard()}
+      ${weaning ? todayMenuCard() : ""}
       ${todayDiaryCard()}
       ${remTodayCard()}
       ${healthTodayCard()}
@@ -850,6 +916,17 @@
     return { useB, steps: useB ? BIMBY[r.id] : r.steps.map(t => [t, ""]) };
   }
 
+  // Dosi mostrate nella ricetta: due se cucinate per due volte e la pappa si conserva fino al giorno dopo
+  function recipeDoses(r) {
+    const base = Math.max(1, doseInfo(r.id).dosi || 1), n = ui.rDose && ui.rDose.id === r.id ? ui.rDose.n : canKeep(r) ? 2 : 1;
+    return { base, n, f: base >= 2 ? 1 : n };
+  }
+  function doseBlock(r) {
+    const { base, n } = recipeDoses(r), keep = doseInfo(r.id).domani !== false;
+    if (base >= 2) return `<p class="small muted" style="margin:-4px 0 8px">Con queste quantità vengono circa <b>${base} dosi</b>${keep ? "" : ", da mangiare subito"}.</p>`;
+    return `<div class="segmented rd-seg">${[[1, "1 dose"], [2, "2 dosi"]].map(([v, l]) => `<button class="${n === v ? "on" : ""}" data-act="r-dose" data-id="${r.id}" data-v="${v}">${l}</button>`).join("")}</div>
+      ${n === 2 ? `<p class="small muted" style="margin:-6px 0 8px">${keep ? "🥡 La seconda va in frigo entro 2 ore e si mangia entro il giorno dopo." : "Questa ricetta è più buona e sicura appena fatta: prepara due dosi solo se le mangiate subito."}</p>` : ""}`;
+  }
   function viewRecipe(id) {
     const r = RECIPES.find(x => x.id === id);
     if (!r) return `<div class="empty"><b>🤔</b>Ricetta non trovata. <a href="#/ricette">Torna alle ricette</a></div>`;
@@ -876,7 +953,8 @@
       ${r.m > m && m >= 6 ? `<div class="note">Questa ricetta è pensata dai ${r.m} mesi: tienila per più avanti.</div>` : ""}
       ${bb ? `<h2 class="rd-h">Come la prepari</h2><div class="segmented rd-seg">${seg("cook-mode", "", "classica", "🍳 Pentola e forno", !useB)}${seg("cook-mode", "", "bimby", "Bimby®", useB)}</div>` : ""}
       <h2 class="rd-h">Ingredienti</h2>
-      <ul class="rd-ing">${r.ing.map(ingRow).join("")}</ul>
+      ${doseBlock(r)}
+      <ul class="rd-ing">${r.ing.map(i => ingRow(Quantita.scale(i, recipeDoses(r).f))).join("")}</ul>
       <h2 class="rd-h">Procedimento${useB ? " con il Bimby" : ""}</h2>
       <ol class="rd-steps">${steps.map(([t, set], i) => `<li><span class="rd-n">${i + 1}</span><div>${esc(t)}${set ? `<div class="rd-set">${esc(set)}</div>` : ""}</div></li>`).join("")}</ol>
       ${useB ? `<div class="card tint-green small"><div class="card-kicker">Con il Bimby</div><ul>${(window.BIMBY_NOTES || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
@@ -884,7 +962,7 @@
       <div class="segmented rd-seg">${seg("set", "rVer", "pappa", "🥄 Pappa", ver === "pappa")}${seg("set", "rVer", "pezzi", "✋ A pezzi", ver === "pezzi")}</div>
       <div class="card ${ver === "pappa" ? "tint-peach" : "tint-green"}"><p>${esc(ver === "pappa" ? r.pappa : r.pezzi)}</p></div>
       <div class="card tint-yellow"><div class="card-kicker">💡 Consiglio</div><p>${esc(r.tip)}</p></div>
-      <div class="card"><div class="card-kicker">🧊 Conservazione</div><p>${esc(r.store)}</p></div>
+      <div class="card"><div class="card-kicker">🧊 Conservazione</div><p>${esc(r.store)}${doseInfo(r.id).nota ? " " + esc(doseInfo(r.id).nota) : ""}</p></div>
       ${r.al.length ? `<div class="card small">Contiene allergeni: se è la prima volta, offrine poco, a pranzo, e osserva il bimbo. <a href="#/sezione/allergeni">Come introdurre gli allergeni ›</a></div>` : ""}
       ${videoBlock("r:" + r.id, r.videos, "ricetta svezzamento " + r.t.replace(/[«»()]/g, ""))}
       <div class="btn-row"><button class="btn ghost" data-act="recipe-copy" data-id="${r.id}">📋 Copia la ricetta</button>
@@ -893,7 +971,8 @@
   }
   function recipeText(r) {
     const { useB, steps } = recipeSteps(r);
-    return [r.t, "", "Ingredienti:"].concat(r.ing.map(i => "- " + i), ["", "Preparazione" + (useB ? " con il Bimby" : "") + ":"],
+    const { n, f, base } = recipeDoses(r);
+    return [r.t, "", "Ingredienti (" + (base >= 2 ? "circa " + base + " dosi" : plural(n, "dose", "dosi")) + "):"].concat(r.ing.map(i => "- " + Quantita.scale(i, f)), ["", "Preparazione" + (useB ? " con il Bimby" : "") + ":"],
       steps.map(([t, set], i) => (i + 1) + ". " + t + (set ? " [" + set + "]" : "")),
       ["", "Versione pappa: " + r.pappa, "Versione a pezzi: " + r.pezzi, "", "Da Piccoli Passi"]).join("\n");
   }
@@ -931,12 +1010,13 @@
       el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); document.body.appendChild(el);
     }
     el.hidden = false; document.body.style.overflow = "hidden";
-    keepAwake(true); drawCook();
+    guardBack(); keepAwake(true); drawCook();
   }
   function closeCook() {
     const el = document.getElementById("cook");
     if (el) { el.hidden = true; el.innerHTML = ""; }
-    document.body.style.overflow = ""; cook = null; stopTimer(); keepAwake(false);
+    document.body.style.overflow = ""; cook = null;
+    if (cookTimer) toast("⏲️ Il timer continua: tieni l'app aperta e ti avviso"); else keepAwake(false);
   }
   // Minuti di cottura scritti nel passo («cuoci per 15-20 minuti»): il timer parte dal valore più basso
   function stepMinutes(t) {
@@ -948,7 +1028,7 @@
     if (!el || !c) return;
     const n = c.steps.length, atIng = c.i < 0, end = c.i >= n;
     let main;
-    if (atIng) main = `<div class="cook-kicker">Prima di iniziare</div><h2>Prepara gli ingredienti</h2><ul class="rd-ing">${c.r.ing.map(ingRow).join("")}</ul>`;
+    if (atIng) main = `<div class="cook-kicker">Prima di iniziare</div><h2>Prepara gli ingredienti</h2><p class="small muted" style="margin:-4px 0 6px">${recipeDoses(c.r).base >= 2 ? "Per circa " + recipeDoses(c.r).base + " dosi" : "Per " + plural(recipeDoses(c.r).n, "dose", "dosi")}</p><ul class="rd-ing">${c.r.ing.map(i => ingRow(Quantita.scale(i, recipeDoses(c.r).f))).join("")}</ul>`;
     else if (end) main = `<div class="cook-done">🎉</div><h2>Fatto!</h2><p><b>🥄 Pappa:</b> ${esc(c.r.pappa)}</p><p><b>✋ A pezzi:</b> ${esc(c.r.pezzi)}</p><p class="small muted">Controlla sempre la temperatura sul dorso della mano prima di servire.</p>`;
     else {
       const [t, set] = c.steps[c.i], mins = stepMinutes(t);
@@ -978,7 +1058,7 @@
     if (!cookTimer) { if (b) b.hidden = true; return; }
     const left = Math.max(0, Math.round((cookTimer.end - Date.now()) / 1000));
     if (b) { b.hidden = false; b.textContent = "⏲️ " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"); b.setAttribute("aria-label", "Timer: tocca per fermarlo"); }
-    if (!left) { clearInterval(cookTimer.iv); cookTimer = null; ring(); if (b) b.textContent = "⏰ Tempo!"; toast("⏰ Tempo scaduto: controlla la cottura"); }
+    if (!left) { clearInterval(cookTimer.iv); cookTimer = null; ring(); if (!cook) keepAwake(false); if (b) b.textContent = "⏰ Tempo!"; toast("⏰ Tempo scaduto: controlla la cottura"); }
   }
   function ring() {
     if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
@@ -1038,10 +1118,10 @@
 
   function viewFoods() {
     const tried = Object.keys(foods).length;
-    const q = ui.fQ.toLowerCase();
+    const q = normTxt(ui.fQ);
     const groups = FOOD_CATS.map(c => {
       let items = FOODS.filter(f => f.cat === c.id);
-      if (q) items = items.filter(f => f.n.toLowerCase().includes(q));
+      if (q) items = items.filter(f => normTxt(f.n + " " + c.n + " " + (f.al ? ALLERGENS[f.al].n : "")).includes(q));
       if (!items.length) return "";
       const n = items.filter(f => foods[f.id]).length;
       return `<details class="group" ${q || ui.openCats[c.id] ? "open" : ""} data-cat="${c.id}">
@@ -1159,7 +1239,7 @@
   const POO_COL = [["gialla", "🟡 Gialla", "gialla"], ["verde", "🟢 Verde", "verde"], ["marrone", "🟤 Marrone", "marrone"], ["nera", "⚫ Nera", "nera", 1], ["rossa", "🔴 Con sangue", "con sangue", 1], ["bianca", "⚪ Bianca o grigia", "bianca o grigia", 1]];
   function logTitle(x) {
     switch (x.type) {
-      case "pasto": return (x.foods || []).map(foodName).join(", ") || "Pappa";
+      case "pasto": { const rc = x.rec && recipeById(x.rec); return rc ? rc.t : (x.foods || []).map(foodName).join(", ") || "Pappa"; }
       case "latte": return x.kind === "biberon" ? "Biberon" + (x.ml ? " · " + x.ml + " ml" : "") : "Seno" + (x.side ? " " + ({ sx: "sinistro", dx: "destro", entrambi: "entrambi" })[x.side] : "") + (x.min ? " · " + x.min + " min" : "");
       case "sonno": return x.end ? "Nanna di " + durTxt(sleepMin(x)) : "Sta dormendo da " + durTxt(sleepMin(x));
       case "pannolino": {
@@ -1177,7 +1257,7 @@
   function logSub(x) {
     const bits = [];
     if (x.time) bits.push(x.type === "sonno" && x.end ? x.time + "–" + x.end : x.time);
-    if (x.type === "pasto") { if (x.q) bits.push(({ poco: "ne ha mangiato poco", meta: "circa metà", tutto: "tutto" })[x.q]); if (x.r && REACT[x.r]) bits.push(REACT[x.r][0] + " " + REACT[x.r][1]); }
+    if (x.type === "pasto") { if (x.rec && recipeById(x.rec)) bits.push((x.foods || []).map(foodName).join(", ")); if (x.q) bits.push(({ poco: "ne ha mangiato poco", meta: "circa metà", tutto: "tutto" })[x.q]); if (x.r && REACT[x.r]) bits.push(REACT[x.r][0] + " " + REACT[x.r][1]); }
     if (x.note) bits.push(x.note);
     if (x.by && raw.get("sync", null)) bits.push("✍️ " + x.by);
     return bits.join(" · ");
@@ -1206,7 +1286,7 @@
       <div class="section-title" style="margin:0 0 8px"><h2>Il diario di oggi</h2><a href="#/diario">Calendario ›</a></div>
       <div class="lg-quick">${q.map(([k, l]) => k === "sonno"
         ? (zz ? `<button data-act="sleep-stop" data-id="${esc(zz.id)}"><span class="lg-ic lc-purple">☀️</span>Sveglio</button>` : `<button data-act="sleep-start"><span class="lg-ic lc-purple">😴</span>${l}</button>`)
-        : `<button data-act="log-add" data-type="${k}" data-d="${d}"><span class="lg-ic lc-${LOG_TYPES[k].c}">${LOG_TYPES[k].e}</span>${l}</button>`).join("")}
+        : `<button data-act="log-add" data-type="${k}"><span class="lg-ic lc-${LOG_TYPES[k].c}">${LOG_TYPES[k].e}</span>${l}</button>`).join("")}
         <a href="#/diario" class="lg-more"><span class="lg-ic lc-gray">＋</span>Altro</a></div>
       ${summaryChips(s) ? `<div style="margin-top:10px">${summaryChips(s)}</div>` : ""}
       ${items.length ? `<div class="lg-list" style="margin-top:8px">${items.slice(-3).reverse().map(logItem).join("")}</div>` : `<p class="small muted" style="margin:10px 0 0">Tocca un'icona per segnare pappe, poppate, nanne, pannolini o una foto: tutto finisce nel calendario${raw.get("sync", null) ? " e lo vede anche la famiglia" : ""}.</p>`}
@@ -1247,7 +1327,7 @@
           ${ph ? phImg(ph.photos[0]) : ""}<b>${n}</b>
           <span class="cal-dots">${types.map(t => `<i class="lc-${LOG_TYPES[t].c}"></i>`).join("")}${apptDays.has(d) ? `<i class="lc-appt"></i>` : ""}</span></button>`);
       }
-      const items = dayItems(sel), ap = appts.filter(a => a.date === sel), a = ageAt(sel);
+      const items = dayItems(sel), ap = appts.filter(a => a.date === sel).sort((x, y) => (x.time || "").localeCompare(y.time || "")), a = ageAt(sel);
       const s = daySummary(sel);
       body = `
         <div class="cal-head">
@@ -1259,13 +1339,13 @@
         ${sel !== today ? `<button class="link-btn small" data-act="cal-day" data-d="${today}" style="margin:6px 0 0">↩︎ Torna a oggi</button>` : ""}
         <div class="lg-day">
           <h2>${sel === today ? "Oggi" : fmt(parseISO(sel), { weekday: "long", day: "numeric", month: "long" })}</h2>
-          ${a ? `<div class="small muted">${name()} ${sel === today ? "ha" : "aveva"} ${ageText(a)}</div>` : ""}
+          ${a ? `<div class="small muted">${name()} ${sel === today ? "ha" : sel > today ? "avrà" : "aveva"} ${ageText(a)}</div>` : ""}
           ${summaryChips(s) ? `<div style="margin-top:8px">${summaryChips(s)}</div>` : ""}
         </div>
         ${sel === today ? sleepLiveCard() : ""}
         ${ap.map(x => `<a class="lg-item" href="#/salute"><span class="lg-ic lc-appt">📅</span><span class="grow"><b>${esc(x.t || APPT_TYPES[x.type])}</b><small>${esc(x.time || "")}${x.place ? " · " + esc(x.place) : ""}</small></span></a>`).join("")}
-        ${items.length ? `<div class="lg-list">${items.map(logItem).join("")}</div>` : `<p class="small muted">${sel > today ? "È un giorno futuro: puoi già segnare un appuntamento in Salute." : "Ancora niente in questo giorno. Aggiungi qualcosa qui sotto."}</p>`}
-        ${sel <= today ? `<div class="section-title"><h2>Aggiungi</h2></div>${addButtons(sel)}` : ""}`;
+        ${items.length ? `<div class="lg-list">${items.map(logItem).join("")}</div>` : `<p class="small muted">${sel > today ? "È un giorno futuro: puoi già segnare un appuntamento in Salute." : settings.birth && sel < settings.birth ? "Non era ancora nato 🌙".replace("nato", settings.sex === "f" ? "nata" : "nato") : "Ancora niente in questo giorno. Aggiungi qualcosa qui sotto."}</p>`}
+        ${sel <= today && !(settings.birth && sel < settings.birth) ? `<div class="section-title"><h2>Aggiungi</h2></div>${addButtons(sel)}` : ""}`;
     }
     return `<div class="segmented">${seg("cal", "📅 Calendario")}${seg("foto", "📷 Ricordi")}${seg("trend", "📊 Andamento")}</div>${body}`;
   }
@@ -1308,11 +1388,11 @@
     if (settings.feed === "misto") { const last = diaryAll().filter(x => x.type === "latte" && x.kind).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).pop(); return last ? last.kind : "seno"; }
     return "seno";
   }
-  function openLog(type, date, id) {
+  function openLog(type, date, id, preset) {
     const x = id ? diary.find(v => v.id === id) : null;
     type = x ? x.type : type;
     if (type === "misure") { openAddGrowth(date); return; }
-    const T = LOG_TYPES[type], v = x || {}, d = date || (x && x.date) || iso(today0());
+    const T = LOG_TYPES[type], v = x || preset || {}, d = date || (x && x.date) || iso(today0());
     pendingPhotos = [];
     const pick = (nm, opts, cur) => `<div class="lg-pick" data-name="${nm}">${opts.map(([k, l]) => `<button type="button" class="${cur === k ? "on" : ""}" data-act="lg-pick" data-v="${k}">${l}</button>`).join("")}</div><input type="hidden" name="${nm}" value="${esc(cur || "")}">`;
     const time = (nm, label, val) => `<label class="field"><span>${label}</span><input type="time" name="${nm}" value="${esc(val || "")}"></label>`;
@@ -1321,8 +1401,8 @@
     if (type === "pasto") {
       const sel = new Set(v.foods || []);
       const recent = Object.keys(foods).sort((a, b) => foodLast(foods[b]).localeCompare(foodLast(foods[a]))).slice(0, 12);
-      const list = [...new Set([...sel, ...recent, ...FOODS.map(fd => fd.id)])];
-      f = time("time", "Ora", v.time || (d === iso(today0()) ? nowHM() : "12:30")) + `
+      const list = [...new Set([...sel, ...recent, ...FOODS.map(fd => fd.id)])], rc = v.rec && recipeById(v.rec);
+      f = (rc ? `<div class="note small">${rc.e} <b>${esc(rc.t)}</b>: togli i cibi che non hai messo o aggiungine altri.</div><input type="hidden" name="rec" value="${esc(v.rec)}"><input type="hidden" name="slot" value="${esc(v.slot || "")}">` : "") + time("time", "Ora", v.time || (d === iso(today0()) ? nowHM() : "12:30")) + `
         <div class="field"><span>Che cosa ha mangiato?</span></div>
         <input class="search" type="search" id="lgFoodQ" placeholder="Cerca un cibo (zucca, mela…)" autocomplete="off">
         <div class="lg-foods" id="lgFoods">${list.map((fid, i) => `<button type="button" class="chip ${sel.has(fid) ? "on" : ""}" data-act="lg-food" data-id="${fid}" data-n="${esc(normTxt(foodName(fid)))}" ${i >= 18 && !sel.has(fid) ? "hidden" : ""}>${esc(foodName(fid))}${foods[fid] ? "" : " ✨"}</button>`).join("")}</div>
@@ -1352,7 +1432,7 @@
       f = time("time", "Ora", v.time || nowHM()) + `<div class="cols"><label class="field"><span>Temperatura (°C)</span><input type="text" inputmode="decimal" name="temp" value="${esc(v.temp || "")}" placeholder="Es. 37,8"></label>
         <label class="field"><span>Farmaco e dose</span><input type="text" name="med" value="${esc(v.med || "")}" placeholder="Es. paracetamolo 2,5 ml"></label></div>
         <label class="field"><span>Sintomi</span><input type="text" name="sym" value="${esc(v.sym || "")}" placeholder="Es. raffreddore, tosse, dentini"></label>` + note +
-        `<p class="small muted">Per dosi e farmaci segui sempre le indicazioni del pediatra. In emergenza chiama il 112.</p>`;
+        `<p class="small muted">Per dosi e farmaci segui sempre le indicazioni del pediatra. In emergenza chiama il 118.</p>`;
     } else if (type === "traguardo") {
       f = `<label class="field"><span>Che cosa ha fatto per la prima volta?</span><input type="text" name="t" required value="${esc(v.t || "")}" placeholder="Es. ha riso a crepapelle"></label>
         <div class="chips" style="margin-top:-6px">${FIRST_TIMES.map(m => `<button type="button" class="chip" data-act="lg-fill" data-v="${esc(m)}">${esc(m)}</button>`).join("")}</div>` + time("time", "Ora (facoltativa)", v.time || "") + note;
@@ -1391,6 +1471,7 @@
     if (fd.has("note")) x.note = g("note");
     if (type === "pasto") {
       x.foods = g("foods").split(",").filter(Boolean); x.q = g("q"); x.r = g("r") || "si";
+      if (g("rec")) { x.rec = g("rec"); x.slot = g("slot"); }
       if (!x.foods.length) { toast("Scegli almeno un cibo"); return false; }
       // il diario dei cibi provati si aggiorna da solo
       const before = old && old.type === "pasto" ? old.foods || [] : [];
@@ -1399,20 +1480,31 @@
         const e = foods[fid];
         if (!e) foods[fid] = { date: d, r: x.r, n: 1, note: "", log: [d], src: x.id };
         else if (!before.includes(fid) || old.date !== d) { e.log = (e.log || [e.date]).filter(Boolean); if (!e.log.includes(d)) e.log.push(d); e.log = e.log.slice(-60); e.n = (e.n || 0) + 1; }
-        if (x.r === "reaz") foods[fid].r = "reaz";
+        const f1 = foods[fid];
+        if (d < f1.date) f1.date = d;
+        if (x.r === "reaz") f1.r = "reaz";
+        // «reazione» segnata per sbaglio e poi corretta: si toglie anche dal cibo, se nessun'altra pappa la conferma
+        else if (before.includes(fid) && old.r === "reaz" && f1.r === "reaz" && !diary.some(v => v.id !== x.id && !v.del && v.r === "reaz" && (v.foods || []).includes(fid))) f1.r = x.r;
       });
       S.set("foods", foods);
     } else if (type === "latte") { x.kind = g("kind"); x.side = g("side"); x.ml = Number(g("ml")) || ""; x.min = Number(g("min")) || ""; }
     else if (type === "sonno") {
       x.kind = g("kind"); x.end = g("end") || null;
       if (!x.time) { toast("Indica quando si è addormentato"); return false; }
-      x.endDate = x.end ? (toMin(x.end) < toMin(x.time) ? iso(addDays(parseISO(d), 1)) : d) : null;
+      if (d === iso(today0()) && toMin(x.time) > toMin(nowHM())) x.date = iso(addDays(today0(), -1));   // la notte scorsa, segnata la mattina
+      const long = x.end ? (toMin(x.end) - toMin(x.time) + 1440) % 1440 : 0;
+      if (long > 15 * 60 && !confirm("Ha dormito " + durTxt(long) + ", dalle " + x.time + " alle " + x.end + "? Se hai invertito gli orari tocca «Annulla».")) return false;
+      x.endDate = x.end ? (toMin(x.end) < toMin(x.time) ? iso(addDays(parseISO(x.date), 1)) : x.date) : null;
     }
     else if (type === "pannolino") {
       x.kind = g("kind");
       if (["cacca", "entrambi"].includes(x.kind)) { x.cons = g("cons"); x.col = g("col"); } else { delete x.cons; delete x.col; }
     }
-    else if (type === "salute") { x.temp = g("temp").replace(",", "."); x.med = g("med"); x.sym = g("sym"); if (!x.temp && !x.med && !x.sym && !x.note) { toast("Scrivi almeno una cosa"); return false; } }
+    else if (type === "salute") {
+      x.temp = g("temp").replace(",", ".").replace(/[^\d.]/g, "");
+      if (/^[34]\d\d$/.test(x.temp)) x.temp = x.temp.slice(0, 2) + "." + x.temp[2];   // 384 → 38,4
+      if (g("temp") && !(Number(x.temp) >= 33 && Number(x.temp) <= 43)) { toast("Controlla la temperatura: ad esempio 37,8"); return false; } x.med = g("med"); x.sym = g("sym"); if (!x.temp && !x.med && !x.sym && !x.note) { toast("Scrivi almeno una cosa"); return false; }
+    }
     else if (type === "traguardo") x.t = g("t");
     else if (type === "nota") { x.t = g("t"); x.mood = g("mood"); }
     else if (type === "foto") {
@@ -1446,10 +1538,15 @@
     fids.forEach(fid => {
       const e = foods[fid];
       if (!e) return;
-      if (e.src === entry.id && (e.n || 1) <= 1) { delete foods[fid]; return; }
-      const same = diary.some(v => v.id !== entry.id && !v.del && v.type === "pasto" && v.date === entry.date && (v.foods || []).includes(fid));
-      if (!same) e.log = (e.log || []).filter(v => v !== entry.date);
+      const rest = diary.filter(v => v.id !== entry.id && !v.del && v.type === "pasto" && (v.foods || []).includes(fid));
+      if (e.src === entry.id) {
+        if ((e.n || 1) <= 1) { delete foods[fid]; return; }
+        if (rest.length) e.src = rest[0].id;
+      }
+      if (!rest.some(v => v.date === entry.date)) e.log = (e.log || []).filter(v => v !== entry.date);
+      if (e.date === entry.date && e.log && e.log.length) e.date = e.log.slice().sort()[0];
       e.n = Math.max(1, (e.n || 1) - 1);
+      if (entry.r === "reaz" && e.r === "reaz" && !rest.some(v => v.r === "reaz")) e.r = "si";
     });
   }
   function deleteLog(id) {
@@ -1464,7 +1561,7 @@
   function openPhoto(pid, eid) {
     const x = diary.find(v => v.id === eid);
     openSheet(`<div class="ph-big">${phImg(pid)}</div>
-      ${x ? `<p><b>${esc(x.t || "")}</b></p><p class="small muted">${fmt(parseISO(x.date), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${x.time ? " · " + esc(x.time) : ""}${ageAt(x.date) ? " · " + name() + " aveva " + ageText(ageAt(x.date)) : ""}</p>` : ""}
+      ${x ? `<p><b>${esc(x.t || "")}</b></p><p class="small muted">${fmt(parseISO(x.date), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}${x.time ? " · " + esc(x.time) : ""}${ageAt(x.date) ? " · " + nameMid() + " aveva " + ageText(ageAt(x.date)) : ""}</p>` : ""}
       <div class="btn-row"><button class="btn ghost" data-act="photo-save" data-id="${esc(pid)}">⬇️ Salva</button>
         ${x ? `<button class="btn ghost" data-act="log-edit" data-id="${esc(eid)}">✏️ Modifica</button>` : ""}
         <button class="btn ghost" data-act="close">Chiudi</button></div>`);
@@ -1543,14 +1640,22 @@
     return out;
   }
   // Scadenze automatiche: bilanci e vaccinazioni non ancora segnati, appuntamenti in agenda
+  function dueDate(x, birth) {
+    if (!x.season) return addMonths(birth, x.m);
+    const oct = new Date(birth.getFullYear(), 9, 1);
+    return birth.getMonth() < 3 || birth >= oct ? birth : oct;   // nato in inverno: subito; altrimenti dal 1° ottobre
+  }
+  // Fine dell'inverno in cui serve (31 marzo): poi, se non segnato, non si mostra più
+  const seasonEnd = (x, birth) => { const d = dueDate(x, birth); return new Date(d.getFullYear() + (d.getMonth() >= 9 ? 1 : 0), 2, 31); };
+  const vaccineList = a => VACCINES.filter(v => !v.season || !a || health["v:" + v.id] || today0() <= seasonEnd(v, a.birth));
   function autoReminders() {
     const a = age(), t = today0(), out = [];
     if (a) {
       CHECKUPS.forEach(c => { if (!health["c:" + c.id]) out.push({ id: "c:" + c.id, e: "📋", t: c.t, date: addMonths(a.birth, c.m), sub: c.d }); });
-      VACCINES.forEach(v => { if (!health["v:" + v.id]) out.push({ id: "v:" + v.id, e: "💉", t: "Vaccinazioni: " + v.items.join(", "), date: addMonths(a.birth, v.m), sub: v.t }); });
+      vaccineList(a).forEach(v => { if (!health["v:" + v.id]) out.push({ id: "v:" + v.id, e: "💉", t: v.season ? v.t : "Vaccinazioni: " + v.items.join(", "), date: dueDate(v, a.birth), sub: v.season ? v.items[0] : v.t }); });
     }
     appts.forEach(ap => out.push({ id: "a:" + ap.id, e: "📅", t: ap.t || APPT_TYPES[ap.type], date: parseISO(ap.date), time: ap.time, sub: ap.place || "", appt: true }));
-    return out.filter(x => daysBetween(t, x.date) >= -7 && daysBetween(t, x.date) <= 75).sort((x, y) => x.date - y.date);
+    return out.filter(x => daysBetween(t, x.date) >= (x.appt ? 0 : -7) && daysBetween(t, x.date) <= 75).sort((x, y) => x.date - y.date);
   }
   const escI = s => String(s || "").replace(/\\/g, "\\\\").replace(/([,;])/g, "\\$1").replace(/\n/g, "\\n");
   const icsDT = dt => dt.getFullYear() + String(dt.getMonth() + 1).padStart(2, "0") + String(dt.getDate()).padStart(2, "0") + "T" + String(dt.getHours()).padStart(2, "0") + String(dt.getMinutes()).padStart(2, "0") + "00";
@@ -1577,8 +1682,12 @@
       const until = r.days ? ";UNTIL=" + iso(addDays(parseISO(r.start), r.days - 1)).replace(/-/g, "") + "T235900" : "";
       return icsFile([{ uid: r.id, start: atTime(r.start, r.time), rrule: "FREQ=DAILY" + until, t: r.t + who, desc: r.note, alarms: [0] }]);
     }
-    const evs = [], end = atTime(iso(addDays(parseISO(r.start), (r.days || 1) - 1)), "23:59");
-    for (let x = atTime(r.start, r.time), i = 0; x <= end && i < 60; x = new Date(x.getTime() + r.every * 3600e3), i++) evs.push({ uid: r.id + "-" + i, start: x, t: r.t + who, desc: r.note, alarms: [0] });
+    const evs = [], end = atTime(iso(addDays(parseISO(r.start), (r.days || 1) - 1)), "23:59"), first = atTime(r.start, r.time), H = 3600e3;
+    // «ogni 6 ore»: un evento per ogni orario, ripetuto ogni giorno; gli intervalli irregolari diventano eventi singoli
+    if (24 % r.every === 0) for (let k = 0; k < 24 / r.every; k++) {
+      const st = new Date(first.getTime() + k * r.every * H);
+      if (st <= end) evs.push({ uid: r.id + "-" + k, start: st, rrule: "FREQ=DAILY;COUNT=" + (daysBetween(parseISO(iso(st)), parseISO(iso(end))) + 1), t: r.t + who, desc: r.note, alarms: [0] });
+    } else for (let x = first, i = 0; x <= end && i < 1000; x = new Date(x.getTime() + r.every * H), i++) evs.push({ uid: r.id + "-" + i, start: x, t: r.t + who, desc: r.note, alarms: [0] });
     return icsFile(evs);
   }
   function autoIcs(x) {
@@ -1667,29 +1776,32 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkNotify(); });
 
   /* ---------------- Settimana delle pappe e lista della spesa ---------------- */
-  const MEALS = [["pranzo", "☀️ Pranzo"], ["cena", "🌙 Cena"]];
+  const MEALS = [["pranzo", "☀️ Pranzo"], ["merenda", "🍎 Merenda"], ["cena", "🌙 Cena"]];
+  const MEAL_KEYS = MEALS.map(x => x[0]), mealOrd = m => MEAL_KEYS.indexOf(m), mealLabel = m => (MEALS.find(x => x[0] === m) || ["", ""])[1];
   const mondayOf = d => addDays(d, -((d.getDay() + 6) % 7));
   // Nel fine settimana si pianifica la settimana che arriva
   const weekStart = () => (ui.wStart ? parseISO(ui.wStart) : addDays(mondayOf(today0()), [0, 6].includes(today0().getDay()) ? 7 : 0));
   const recipeById = id => RECIPES.find(r => r.id === id);
   const foodById = id => FOODS.find(f => f.id === id) || {};
-  const NEW_EVERY = 3;   // un cibo nuovo ogni 3 giorni, sempre a pranzo: se c'è una reazione si capisce da cosa
+  const NEW_EVERY = 3;   // un cibo nuovo ogni 3 giorni, mai a cena: se c'è una reazione si capisce da cosa
   const FIRST_FOODS = ["zucchina", "carota", "patata", "zucca", "finocchio", "riso", "mais", "tapioca"];   // dolci e digeribili: le prime da proporre
 
   // Cibi di una ricetta. Per ogni ingrediente (esclusi i facoltativi) si sceglie l'alternativa
   // («tacchino o pollo», «crema di riso o di pastina») con meno cibi ancora da provare.
   function recipeNeeds(r, known) {
-    const use = new Set();
+    const use = new Set(), swap = new Set(), bad = id => !known.has(id) || (foods[id] && foods[id].r === "reaz");
     r.ing.filter(i => !/facoltativ/i.test(i)).forEach(line => {
       // le alternative senza cibi («zucca (delica o mantovana)», «acqua o brodo») non tolgono il cibo dalla riga
       const alts = normTxt(line).replace(/\((o|oppure) /g, " o ").replace(/[()]/g, " ").split(/\s(?:o|oppure)\s/)
         .map(alt => FOODS.filter(f => FOOD_KEYS[f.id] && FOOD_KEYS[f.id].test(alt)).map(f => f.id)).filter(ids => ids.length);
       let best = null;
       alts.forEach(ids => {
-        const miss = ids.filter(id => !known.has(id)).length;
+        const miss = ids.filter(bad).length;
         if (!best || miss < best.miss || (miss === best.miss && ids.length < best.ids.length)) best = { ids, miss };
       });
       if (best) best.ids.forEach(id => use.add(id));
+      // scelta un'alternativa perché l'altra non va ancora bene: si dice quale («con pollo»)
+      if (best && alts.some(ids => ids !== best.ids && ids.some(bad))) best.ids.filter(id => !bad(id)).forEach(id => swap.add(id));
     });
     const ids = [...use], idAl = ids.map(id => foodById(id).al).filter(Boolean), optAl = new Set(), without = [];
     // un allergene che compare solo negli ingredienti facoltativi non blocca la ricetta: si prepara senza
@@ -1698,7 +1810,7 @@
       optAl.add(f.al);
       if (!idAl.includes(f.al) && !alOk(f.al) && !without.includes(f.id)) without.push(f.id);
     }));
-    return { ids, without, fresh: ids.filter(id => !known.has(id)), al: [...new Set(r.al.filter(a => idAl.includes(a) || !optAl.has(a)).concat(idAl))] };
+    return { ids, without, swap: [...swap], fresh: ids.filter(id => !known.has(id)), al: [...new Set(r.al.filter(a => idAl.includes(a) || !optAl.has(a)).concat(idAl))] };
   }
   // Allergene introdotto e senza reazioni
   const alOk = a => allergenIntroduced(a) && !FOODS.some(f => f.al === a && foods[f.id] && foods[f.id].r === "reaz");
@@ -1713,18 +1825,19 @@
     if (n.fresh.length === 1) return Object.assign(n, { fit: "nuovo", why: "cibo nuovo: " + foodName(n.fresh[0]).toLowerCase() });
     return Object.assign(n, { fit: "no", why: n.fresh.length + " cibi nuovi insieme: " + n.fresh.map(foodName).join(", ").toLowerCase() });
   }
-  // Cibi che avrà già assaggiato il giorno d (e al pasto m): quelli del diario più quelli delle pappe in programma prima
+  // Cibi che avrà già assaggiato il giorno d prima del pasto m: quelli del diario più quelli delle pappe in programma prima
   function knownBy(d, m) {
     const k = new Set(Object.keys(foods).filter(id => foods[id])), t = iso(today0());
-    Object.keys(plan).filter(x => x >= t && x <= d).sort().forEach(x => MEALS.forEach(([mm]) => {
-      if (x === d && (m !== "cena" || mm !== "pranzo")) return;
+    Object.keys(plan).filter(x => x >= t && x <= d).sort().forEach(x => MEAL_KEYS.forEach(mm => {
+      if (x === d && mealOrd(mm) >= mealOrd(m)) return;
       const r = plan[x] && plan[x][mm] && recipeById(plan[x][mm]);
       if (r) recipeNeeds(r, k).ids.forEach(id => k.add(id));
     }));
     return k;
   }
-  // Pappe al giorno: quelle scelte da voi, altrimenti solo il pranzo fino ai 7 mesi
+  // Pappe al giorno: quelle scelte da voi, altrimenti solo il pranzo fino ai 7 mesi; la merenda se l'avete attivata
   const mealsOn = d => settings.meals || ((ageAt(d) || { m: 6 }).m >= 7 ? 2 : 1);
+  const wantMeals = d => ["pranzo"].concat(settings.snack ? ["merenda"] : [], mealsOn(d) === 2 ? ["cena"] : []);
   // Primo giorno delle proposte: oggi, oppure i 6 mesi se non ha ancora assaggiato niente
   function planFrom() {
     const t = iso(today0());
@@ -1734,107 +1847,260 @@
   }
   const hashNum = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) / 4294967296; };
 
+  /* --- Due dosi per volta: la seconda si mangia entro il giorno dopo ---
+     plan[data] = { pranzo, merenda, cena: id ricetta, auto: { pasto: 1 }, skip: { pasto: 1 }, one: { pasto: 1 }, left: { pasto: "data|pasto" } }
+     left dice da quale pasto arriva la seconda dose; vale solo se lì c'è ancora la stessa ricetta, cucinata lo stesso giorno o il giorno prima. */
+  const DOSES = window.RECIPE_DOSES || {};
+  const doseInfo = id => DOSES[id] || { dosi: 1, domani: true, nota: "" };
+  const batch = () => (settings.batch === 1 ? 1 : 2);
+  const canKeep = r => batch() === 2 && doseInfo(r.id).domani !== false;
+  // Di quanto moltiplicare gli ingredienti: alcune ricette (polpette, muffin…) bastano già per più dosi
+  const factorFor = (r, doses) => Math.max(1, Math.ceil(doses / Math.max(1, doseInfo(r.id).dosi || 1)));
+  const slotOf = (d, m) => (plan[d] || {})[m] || null;
+  const flagOf = (d, m, k) => ((plan[d] || {})[k] || {})[m];
+  const nextDay = d => iso(addDays(parseISO(d), 1));
+  function leftSrc(d, m) {
+    const ref = flagOf(d, m, "left"), id = slotOf(d, m);
+    if (!ref || !id) return null;
+    const [sd, sm] = String(ref).split("|");
+    if (slotOf(sd, sm) !== id || flagOf(sd, sm, "left")) return null;
+    return (sd === d && mealOrd(sm) < mealOrd(m)) || nextDay(sd) === d ? { d: sd, m: sm } : null;
+  }
+  // Dove si mangia la seconda dose di quello che si cucina nel pasto (d, m)
+  function leftOf(d, m) {
+    if (!slotOf(d, m)) return null;
+    for (const dd of [d, nextDay(d)]) for (const mm of MEAL_KEYS) { const s = leftSrc(dd, mm); if (s && s.d === d && s.m === m) return { d: dd, m: mm }; }
+    return null;
+  }
+  // Dosi che si cucinano in quel pasto (0 = seconda dose già pronta)
+  function dosesAt(d, m) {
+    const r = recipeById(slotOf(d, m));
+    return !r || leftSrc(d, m) ? 0 : canKeep(r) && !flagOf(d, m, "one") ? 2 : 1;
+  }
+  function putSlot(d, m, id, o) {
+    o = o || {};
+    const p = Object.assign({ pranzo: null, cena: null }, plan[d] || {}, { [m]: id || null });
+    const flag = (k, v) => { const x = Object.assign({}, p[k] || {}); if (v) x[m] = v; else delete x[m]; if (Object.keys(x).length) p[k] = x; else delete p[k]; };
+    flag("auto", id && o.auto ? 1 : 0); flag("left", id && o.left); flag("one", id && o.one ? 1 : 0); flag("skip", !id && o.skip ? 1 : 0);
+    plan[d] = p;
+  }
+  function clearSlot(d, m, o) {
+    const l = leftOf(d, m);
+    if (l) putSlot(l.d, l.m, null);
+    putSlot(d, m, null, o);
+  }
+  // Posto per la seconda dose: domani allo stesso pasto, domani all'altro pasto, oppure oggi a cena. Le pappe scelte a mano
+  // non si toccano; una proposta automatica cede il posto a una scelta fatta a mano (byHand).
+  function placeSecond(d, m, byHand) {
+    const id = slotOf(d, m), nx = nextDay(d);
+    const spots = m === "merenda" ? [[nx, m]] : [[nx, m], [nx, m === "pranzo" ? "cena" : "pranzo"]].concat(m === "pranzo" ? [[d, "cena"]] : []);
+    const free = ([dd, mm]) => wantMeals(dd).includes(mm) && !flagOf(dd, mm, "skip") && !slotOf(dd, mm);
+    const spot = spots.find(free) || (byHand ? spots.find(([dd, mm]) => wantMeals(dd).includes(mm) && flagOf(dd, mm, "auto") && !leftSrc(dd, mm)) : null);
+    if (!spot) return null;
+    if (slotOf(spot[0], spot[1])) clearSlot(spot[0], spot[1]);
+    putSlot(spot[0], spot[1], id, { auto: !byHand || flagOf(d, m, "auto"), left: d + "|" + m });
+    return { d: spot[0], m: spot[1] };
+  }
+  const whenTxt = (d, m) => { const n = daysBetween(today0(), parseISO(d)); return (n === 0 ? "oggi" : n === 1 ? "domani" : n === -1 ? "ieri" : fmt(parseISO(d), { weekday: "long" })) + " a " + m; };
+
+  /* --- Equilibrio della settimana: quante volte su 14 pasti principali (frequenze consigliate dal primo anno) --- */
+  const GROUPS = [
+    { k: "carne", e: "🍗", n: "carne", max: 4, ids: ["tacchino", "pollo", "coniglio", "manzo", "maiale", "agnello"] },
+    { k: "pesce", e: "🐟", n: "pesce", max: 3, ids: ["merluzzo", "platessa", "orata", "salmone", "trota", "crostacei", "molluschi"] },
+    { k: "legumi", e: "🫘", n: "legumi", max: 4, ids: ["lenticchie", "ceci", "fagioli", "tofu", "piselli"] },
+    { k: "uovo", e: "🥚", n: "uovo", max: 2, ids: ["uovo"] },
+    { k: "formaggio", e: "🧀", n: "formaggi", max: 2, ids: ["ricotta", "mozzarella"] }
+  ];
+  const groupOf = ids => GROUPS.find(g => g.ids.some(id => ids.includes(id))) || null;
+  const mainMeals = d => MEAL_KEYS.filter(m => m !== "merenda" && slotOf(d, m));
+  function weekBalance(days) {
+    const n = {};
+    let veg = 0;
+    days.forEach(d => mainMeals(d).forEach(m => { const r = recipeById(slotOf(d, m)); if (!r) return; const g = groupOf(recipeNeeds(r, new Set()).ids); if (g) n[g.k] = (n[g.k] || 0) + 1; else veg++; }));
+    return { n, veg };
+  }
+  const weekDays = start => Array.from({ length: 7 }, (_, i) => iso(addDays(start, i)));
+  // Quello che si cucina in quei giorni: ricetta, dosi, moltiplicatore degli ingredienti, dove va la seconda dose
+  function cookList(days) {
+    return days.flatMap(d => MEAL_KEYS.filter(m => dosesAt(d, m)).map(m => { const r = recipeById(slotOf(d, m)), doses = dosesAt(d, m); return { d, m, r, doses, f: factorFor(r, doses), second: leftOf(d, m) }; }));
+  }
+
+  const MEALS_TXT = { 0: "secondo l'età", 1: "solo pranzo", 2: "pranzo e cena" };
   function viewWeek() {
-    const start = weekStart(), days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+    const start = weekStart(), days = Array.from({ length: 7 }, (_, i) => addDays(start, i)), keys = days.map(iso);
     const t = iso(today0()), end = addDays(start, 6);
-    const planned = days.reduce((n, d) => n + MEALS.filter(([k]) => (plan[iso(d)] || {})[k]).length, 0);
-    const auto = days.some(d => (plan[iso(d)] || {}).auto);
+    const planned = keys.reduce((n, k) => n + MEAL_KEYS.filter(m => slotOf(k, m)).length, 0);
+    const auto = keys.some(k => (plan[k] || {}).auto);
     const tried = Object.keys(foods).filter(id => foods[id]).length, alIn = KEY_ALLERGENS.filter(alOk).length;
-    const meals = settings.meals || 0, from = planFrom();
+    const from = planFrom(), cooks = cookList(keys), bal = weekBalance(keys);
+    const slot = (k, m, l) => {
+      const r = recipeById(slotOf(k, m)), src = r && leftSrc(k, m), eaten = r && eatenLog(k, m);
+      if (!r) {
+        const milk = (k >= t && k < from) || !wantMeals(k).includes(m);
+        return `<button class="wk-slot${milk ? " milk" : ""}${m === "merenda" ? " snack" : ""}" data-act="plan-slot" data-d="${k}" data-m="${m}"><span class="grow"><small>${l}</small><span class="muted">${milk && m !== "merenda" ? "🍼 Latte" : "＋ Scegli"}</span></span></button>`;
+      }
+      const f = k >= t && !src ? recipeFit(r, knownBy(k, m)) : null, n = dosesAt(k, m), sec = leftOf(k, m);
+      const note = (f && f.fit === "nuovo" ? `<em class="wk-new">✨ ${esc(foodName(f.fresh[0]))}</em>` : f && f.fit === "no" ? `<em class="wk-warn">⚠️ ${esc(f.why)}</em>` : "")
+        + (f && f.fit !== "no" && f.swap.length ? `<em class="wk-tip">con ${esc(f.swap.map(foodName).join(", ").toLowerCase())}</em>` : "")
+        + (f && f.fit !== "no" && f.without.length ? `<em class="wk-warn">senza ${esc(f.without.map(foodName).join(", ").toLowerCase())}</em>` : "");
+      const dose = src ? `<em class="wk-left">🥡 2ª dose, già pronta</em>` : n === 2 ? (sec ? `<em class="wk-cook">👩‍🍳 Cucini 2 dosi</em>` : `<em class="wk-warn">⚠️ 2ª dose: scegli quando</em>`) : batch() === 2 ? `<em class="wk-cook one">👩‍🍳 1 dose</em>` : "";
+      return `<button class="wk-slot full${src ? " left" : ""}${m === "merenda" ? " snack" : ""}" data-act="plan-open" data-d="${k}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${l}${eaten ? " · ✅" : ""}</small><b>${esc(r.t)}</b>${dose}${note}</span></button>`;
+    };
     return `
       <div class="cal-head">
         <button class="rd-btn" data-act="week-move" data-d="-7" aria-label="Settimana prima">‹</button>
         <h2>${fmt(start, { day: "numeric", month: "short" })} – ${fmt(end, { day: "numeric", month: "short" })}</h2>
         <button class="rd-btn" data-act="week-move" data-d="7" aria-label="Settimana dopo">›</button>
       </div>
-      <div class="small muted">Pappe al giorno</div>
-      <div class="segmented wk-meals">${[[0, "Secondo l'età"], [1, "Solo pranzo"], [2, "Pranzo e cena"]].map(([v, l]) => `<button class="${meals === v ? "on" : ""}" data-act="set-meals" data-v="${v}">${l}</button>`).join("")}</div>
       ${from > iso(end) ? `<div class="card wk-info" style="margin:0 0 12px"><p class="small" style="margin:0">🥄 Le pappe partono intorno ai 6 mesi: per ${ofName()} dal <b>${fmt(parseISO(from), { weekday: "long", day: "numeric", month: "long" })}</b>. «Proponi» prepara la prima settimana, un cibo nuovo alla volta.</p></div>` : ""}
+      <button class="wk-opts" data-act="plan-opts"><span aria-hidden="true">⚙️</span><span class="grow">Pappe: ${MEALS_TXT[settings.meals || 0]}${settings.snack ? " + merenda" : ""} · ${batch() === 2 ? "cucini 2 dosi per volta" : "cucini 1 dose per volta"}</span><span class="muted">Cambia ›</span></button>
       <div class="btn-row" style="margin:0 0 12px"><button class="btn small" data-act="plan-auto">✨ ${auto ? "Proponi di nuovo" : "Proponi la settimana"}</button>
-        ${planned ? `<button class="btn ghost small" data-act="shop-add-plan">🛒 Ingredienti nella spesa</button><button class="btn ghost small" data-act="plan-clear">Svuota</button>` : ""}</div>
-      ${days.map(d => {
-        const k = iso(d), p = plan[k] || {};
-        return `<div class="wk-day${k === t ? " today" : ""}${k < t ? " past" : ""}"><div class="wk-d"><b>${fmt(d, { weekday: "short" })}</b><small>${d.getDate()}</small></div>
-          <div class="wk-slots">${MEALS.map(([m, l]) => {
-            const r = p[m] && recipeById(p[m]);
-            const f = r && k >= t ? recipeFit(r, knownBy(k, m)) : null;
-            const note = (f && f.fit === "nuovo" ? `<em class="wk-new">✨ ${esc(foodName(f.fresh[0]))}</em>` : f && f.fit === "no" ? `<em class="wk-warn">⚠️ ${esc(f.why)}</em>` : "")
-              + (f && f.fit !== "no" && f.without.length ? `<em class="wk-warn">senza ${esc(f.without.map(foodName).join(", ").toLowerCase())}</em>` : "");
-            const milk = !r && (k < from || (m === "cena" && mealsOn(k) < 2));
-            return `<button class="wk-slot${r ? " full" : ""}${milk ? " milk" : ""}" data-act="plan-slot" data-d="${k}" data-m="${m}">${r ? `<span class="wk-e">${r.e}</span><span class="grow"><small>${l}</small><b>${esc(r.t)}</b>${note}</span>` : `<span class="grow"><small>${l}</small><span class="muted">${milk ? "🍼 Latte" : "＋ Scegli"}</span></span>`}</button>`;
-          }).join("")}</div></div>`;
+        ${planned ? `<button class="btn ghost small" data-act="menu-pdf">📄 Menu in PDF</button><button class="btn ghost small" data-act="shop-add-plan">🛒 Nella spesa</button><button class="btn ghost small" data-act="plan-clear">Svuota</button>` : ""}</div>
+      ${keys.map((k, i) => {
+        const snack = settings.snack || slotOf(k, "merenda");
+        return `<div class="wk-day${k === t ? " today" : ""}${k < t ? " past" : ""}"><div class="wk-d"><b>${fmt(days[i], { weekday: "short" })}</b><small>${days[i].getDate()}</small></div>
+          <div class="wk-slots">${slot(k, "pranzo", mealLabel("pranzo"))}${slot(k, "cena", mealLabel("cena"))}${snack ? slot(k, "merenda", mealLabel("merenda")) : ""}</div></div>`;
       }).join("")}
-      <div class="card wk-info"><p class="small" style="margin:0">Le proposte usano solo i <b>cibi già provati (${tried})</b> e gli <b>allergeni già introdotti (${alIn} di ${KEY_ALLERGENS.length})</b>. Un cibo nuovo alla volta, a pranzo, ogni ${NEW_EVERY} giorni (✨): se c'è una reazione si capisce subito da cosa.</p>
-        <p class="small muted" style="margin:8px 0 0">I cibi provati si aggiornano da soli quando segni la pappa nel <a href="#/diario">diario</a>; gli allergeni si introducono uno alla volta dal <a href="#/allergeni">percorso allergeni</a>. La pappa la sceglie ${name()}: segui il suo appetito.</p></div>`;
+      ${planned ? `<div class="card wk-info"><div class="card-kicker">⚖️ La settimana in breve</div>
+        <p class="small" style="margin:0 0 8px">${cooks.length ? `Cucini <b>${plural(cooks.length, "volta", "volte")}</b> per <b>${plural(planned, "pasto", "pasti")}</b>.` : ""}${batch() === 2 ? " La seconda dose va in frigo e si mangia entro il giorno dopo." : ""}</p>
+        <div>${GROUPS.map(g => `<span class="tag${(bal.n[g.k] || 0) > g.max ? " peach" : bal.n[g.k] ? " green" : ""}">${g.e} ${g.n} ${bal.n[g.k] || 0}</span>`).join("")}${bal.veg ? `<span class="tag">🥦 solo verdure e cereali ${bal.veg}</span>` : ""}</div>
+        <p class="small muted" style="margin:8px 0 0">Su 14 pasti l'ideale è circa: carne 3-4, pesce 2-3, legumi 3-4, uovo 1-2, formaggi 1-2.</p></div>` : ""}
+      <div class="card wk-info"><p class="small" style="margin:0">Le proposte usano solo i <b>cibi già provati (${tried})</b> e gli <b>allergeni già introdotti (${alIn} di ${KEY_ALLERGENS.length})</b>. Un cibo nuovo alla volta, mai a cena, ogni ${NEW_EVERY} giorni (✨): se c'è una reazione si capisce subito da cosa.</p>
+        <p class="small muted" style="margin:8px 0 0">I cibi provati si aggiornano da soli quando segni la pappa nel <a href="#/diario">diario</a>; gli allergeni si introducono uno alla volta dal <a href="#/allergeni">percorso allergeni</a>. Quanto mangiare lo decide ${name()}: segui il suo appetito.</p></div>`;
+  }
+  // Come organizzate le pappe: quanti pasti, merenda, dosi per volta
+  function openPlanOpts() {
+    const seg = (k, opts, cur) => `<div class="segmented wk-meals">${opts.map(([v, l]) => `<button class="${cur === v ? "on" : ""}" data-act="plan-opt" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+    openSheet(`<h2>⚙️ Come organizzate le pappe</h2>
+      <div class="field"><span>Pasti da pianificare</span></div>${seg("meals", [[0, "Secondo l'età"], [1, "Solo pranzo"], [2, "Pranzo e cena"]], settings.meals || 0)}
+      <div class="field"><span>Merenda</span></div>${seg("snack", [[0, "No"], [1, "🍎 Sì, ogni giorno"]], settings.snack ? 1 : 0)}
+      <div class="field"><span>Quando cucini, quante dosi prepari?</span></div>${seg("batch", [[1, "Una"], [2, "🥡 Due"]], batch())}
+      <p class="small muted">Con due dosi la seconda è già messa nel menu, di solito il giorno dopo allo stesso pasto: così ogni pappa si finisce entro il giorno dopo. Le ricette che non si conservano (come la banana schiacciata) restano da una dose.</p>
+      <button class="btn block" data-act="close">Fatto</button>`);
+  }
+  // Tocco su una pappa già in programma
+  function openSlotMenu(d, m) {
+    const r = recipeById(slotOf(d, m));
+    if (!r) { openPlanSlot(d, m); return; }
+    const src = leftSrc(d, m), sec = leftOf(d, m), n = dosesAt(d, m), log = eatenLog(d, m), past = d < iso(today0());
+    const row = (act, e, t, sub, extra) => `<button class="food" data-act="${act}" data-d="${d}" data-m="${m}"${extra || ""}><span class="st">${e}</span><span class="grow">${t}${sub ? `<br><span class="small muted">${sub}</span>` : ""}</span></button>`;
+    openSheet(`<h2>${r.e} ${esc(r.t)}</h2>
+      <p class="small muted" style="margin-top:-6px">${mealLabel(m)} · ${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}</p>
+      ${src ? `<div class="note small">🥡 <b>Seconda dose</b> di quello che cucini ${whenTxt(src.d, src.m)}: scaldala bene, falla intiepidire e non rimetterla in frigo.</div>`
+        : n === 2 ? `<div class="note small">👩‍🍳 <b>Cucini 2 dosi.</b> ${sec ? `La seconda è per <b>${whenTxt(sec.d, sec.m)}</b>.` : "La seconda non ha ancora un posto: va mangiata entro il giorno dopo."}</div>` : ""}
+      <div class="card" style="padding:0;overflow:hidden">
+        <a class="food" href="#/ricetta/${r.id}"><span class="st">📖</span><span class="grow">Apri la ricetta</span><span class="muted">›</span></a>
+        ${d <= iso(today0()) ? (log ? row("log-edit", "✅", "Già segnata nel diario", "Tocca per modificarla", ` data-id="${esc(log.id)}"`) : row("plan-eat", "✅", "Segna come mangiata", "Finisce nel diario con i cibi già compilati")) : ""}
+        ${row("plan-slot", "🔁", "Cambia pappa", src ? "Poi la seconda dose va messa in un altro pasto" : "")}
+        ${!src && !past && canKeep(r) ? (n === 2 ? row("plan-one", "1️⃣", "Cucina una dose sola", "Libera il posto della seconda") : row("plan-two", "🥡", "Cucina due dosi", "La seconda va nel primo posto libero entro domani")) : ""}
+        ${row("plan-set", "✕", "Lascia libero", "", ` data-id=""`)}
+      </div><button class="btn ghost block" data-act="close" style="margin-top:10px">Chiudi</button>`);
   }
   function openPlanSlot(d, m) {
-    const cur = (plan[d] || {})[m], known = knownBy(d, m), s0 = season(parseISO(d));
-    const rank = { ok: 0, nuovo: 1, no: 2 };
+    const cur = slotOf(d, m), known = knownBy(d, m), s0 = season(parseISO(d));
+    const rank = { ok: 0, nuovo: 1, no: 2 }, snackCat = r => ["merenda", "colazione"].includes(r.cat);
     const list = recipesForAge((ageAt(d) || { m: 6 }).m).filter(r => r.id !== "brodo-vegetale").map(r => ({ r, f: recipeFit(r, known) }))
-      .sort((a, b) => rank[a.f.fit] - rank[b.f.fit] || (b.r.seasons.includes(s0) ? 1 : 0) - (a.r.seasons.includes(s0) ? 1 : 0));
+      .sort((a, b) => rank[a.f.fit] - rank[b.f.fit] || ((snackCat(b.r) === (m === "merenda")) ? 1 : 0) - ((snackCat(a.r) === (m === "merenda")) ? 1 : 0) || (b.r.seasons.includes(s0) ? 1 : 0) - (a.r.seasons.includes(s0) ? 1 : 0));
     const head = { ok: "✅ Con i cibi già provati", nuovo: "✨ Con un cibo nuovo", no: "⚠️ Non ancora: contengono cibi o allergeni da introdurre" };
+    // seconde dosi cucinate oggi o il giorno prima che non hanno ancora un posto (o che stanno in un altro pasto)
+    const yes = iso(addDays(parseISO(d), -1));
+    const lefts = [yes, d].flatMap(dd => MEAL_KEYS.filter(mm => dosesAt(dd, mm) === 2 && (dd < d || mealOrd(mm) < mealOrd(m)) && !(leftSrc(d, m) && leftSrc(d, m).d === dd && leftSrc(d, m).m === mm)).map(mm => ({ d: dd, m: mm, r: recipeById(slotOf(dd, mm)), at: leftOf(dd, mm) })));
     let last = "";
-    openSheet(`<h2>${MEALS.find(x => x[0] === m)[1]} · ${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}</h2>
+    openSheet(`<h2>${mealLabel(m)} · ${fmt(parseISO(d), { weekday: "long", day: "numeric", month: "long" })}</h2>
       <input class="search" type="search" id="wkQ" placeholder="Cerca una ricetta" autocomplete="off">
-      <div class="card" style="padding:0;overflow:hidden" id="wkList">
+      <p class="small muted center" id="wkNone" hidden>Nessuna ricetta trovata: prova con un ingrediente.</p><div class="card" style="padding:0;overflow:hidden" id="wkList">
         ${cur ? `<button class="food" data-act="plan-set" data-d="${d}" data-m="${m}" data-id=""><span class="st">✕</span><span class="grow">Lascia libero</span></button>` : ""}
+        ${lefts.length ? `<div class="wk-sep" data-sep="left">🥡 Seconde dosi da finire</div>` + lefts.map(x => `<button class="food" data-act="plan-left" data-d="${d}" data-m="${m}" data-src="${x.d}|${x.m}" data-n="${esc(normTxt(x.r.t))}"><span class="st">${x.r.e}</span><span class="grow">${esc(x.r.t)}<br><span class="small muted">cucinata ${whenTxt(x.d, x.m)}${x.at ? " · ora è " + whenTxt(x.at.d, x.at.m) : " · senza posto"}</span></span></button>`).join("") : ""}
         ${list.map(({ r, f }) => (f.fit !== last ? `<div class="wk-sep" data-sep="${(last = f.fit)}">${head[f.fit]}</div>` : "") +
-          `<button class="food" data-act="plan-set" data-d="${d}" data-m="${m}" data-id="${r.id}" data-n="${esc(normTxt(r.t + " " + r.ing.join(" ")))}"><span class="st">${r.e}</span><span class="grow">${esc(r.t)}<br><span class="small muted">dai ${r.m} mesi · ${r.min} min${f.fit !== "ok" ? " · " + esc(f.why) : ""}${f.fit !== "no" && f.without.length ? " · senza " + esc(f.without.map(foodName).join(", ").toLowerCase()) : ""}</span></span>${r.id === cur ? "✅" : ""}</button>`).join("")}
+          `<button class="food" data-act="plan-set" data-d="${d}" data-m="${m}" data-id="${r.id}" data-n="${esc(normTxt([r.t, r.ing.join(" "), (groupOf(f.ids) || {}).n || "", ...(r.tags || []), ...r.al.map(k => (ALLERGENS[k] || {}).n || "")].join(" ")))}"><span class="st">${r.e}</span><span class="grow">${esc(r.t)}<br><span class="small muted">dai ${r.m} mesi · ${r.min} min${batch() === 2 && !canKeep(r) ? " · da mangiare subito" : ""}${f.fit !== "ok" ? " · " + esc(f.why) : ""}${f.fit !== "no" && f.without.length ? " · senza " + esc(f.without.map(foodName).join(", ").toLowerCase()) : ""}${f.fit !== "no" && f.swap.length ? " · con " + esc(f.swap.map(foodName).join(", ").toLowerCase()) : ""}</span></span>${r.id === cur && !leftSrc(d, m) ? "✅" : ""}</button>`).join("")}
       </div><button class="btn ghost block" data-act="close" style="margin-top:10px">Chiudi</button>`);
     const q = sheet.querySelector("#wkQ");
     q.addEventListener("input", () => {
       const v = normTxt(q.value);
       sheet.querySelectorAll("#wkList [data-n]").forEach(b => { b.hidden = v && !b.dataset.n.includes(v); });
       sheet.querySelectorAll("#wkList [data-sep]").forEach(s => { s.hidden = !!v; });
+      sheet.querySelector("#wkNone").hidden = !v || [...sheet.querySelectorAll("#wkList [data-n]")].some(b => !b.hidden);
     });
   }
-  // Una pappa scelta a mano non viene più cambiata da «Proponi di nuovo»
+  // Pappa scelta a mano: non viene più cambiata da «Proponi di nuovo». Restituisce dove è finita la seconda dose.
   function setPlan(d, m, id) {
-    const p = Object.assign({ pranzo: null, cena: null }, plan[d] || {}, { [m]: id || null });
-    if (p.auto) { p.auto = Object.assign({}, p.auto); delete p.auto[m]; if (!Object.keys(p.auto).length) delete p.auto; }
-    p.skip = Object.assign({}, p.skip || {}); if (id) delete p.skip[m]; else p.skip[m] = 1;
-    if (!Object.keys(p.skip).length) delete p.skip;
-    plan[d] = p;
+    const src = leftSrc(d, m);
+    clearSlot(d, m, { skip: !id });
+    let second = null;
+    if (id) { putSlot(d, m, id); if (canKeep(recipeById(id))) second = placeSecond(d, m, true); }
+    if (src && !leftOf(src.d, src.m)) placeSecond(src.d, src.m, false);   // la seconda dose che stava qui cerca un altro posto
+    S.set("plan", plan);
+    return { second, lost: src && !leftOf(src.d, src.m) ? src : null };
+  }
+  // Sposta qui la seconda dose di quello che si cucina in src
+  function setLeft(d, m, src) {
+    const [sd, sm] = src.split("|"), id = slotOf(sd, sm), old = leftOf(sd, sm), here = leftSrc(d, m);
+    if (!id) return;
+    if (old) putSlot(old.d, old.m, null);
+    clearSlot(d, m);
+    putSlot(d, m, id, { left: src });
+    if (here && !leftOf(here.d, here.m)) placeSecond(here.d, here.m, false);
     S.set("plan", plan);
   }
-  // Proposta della settimana: rifà solo le proposte automatiche da oggi in poi, lasciando le pappe scelte da voi.
-  // Usa i cibi già provati e gli allergeni già introdotti; un solo cibo nuovo a pranzo ogni NEW_EVERY giorni;
-  // varia le ricette, preferisce quelle di stagione e ripropone 1-2 volte a settimana gli allergeni già introdotti.
+  // Una dose sola / due dosi per una pappa già in programma
+  function setDoses(d, m, two) {
+    const id = slotOf(d, m), auto = flagOf(d, m, "auto"), l = leftOf(d, m);
+    if (!two && l) putSlot(l.d, l.m, null);
+    putSlot(d, m, id, { auto, one: !two });
+    const second = two ? placeSecond(d, m, true) : null;
+    S.set("plan", plan);
+    return second;
+  }
+  // Proposta della settimana: rifà solo le proposte automatiche da adesso in poi, lasciando le pappe scelte da voi.
+  // Usa i cibi già provati e gli allergeni già introdotti; un solo cibo nuovo (mai a cena) ogni NEW_EVERY giorni; con due dosi per
+  // volta mette subito la seconda entro il giorno dopo; alterna carne, pesce, legumi, uovo e formaggi e preferisce la stagione.
   function autoPlan() {
-    const from = planFrom();
+    const from = planFrom(), t = iso(today0()), now = toMin(nowHM());
     let start = weekStart(), moved = false;
     if (iso(addDays(start, 6)) < from) { start = mondayOf(parseISO(from)); ui.wStart = iso(start); moved = true; }
-    const days = Array.from({ length: 7 }, (_, i) => iso(addDays(start, i))).filter(d => d >= from);
-    const seed = String((ui.planSeed = (ui.planSeed || 0) + 1));
-    days.forEach(d => {
-      const p = plan[d];
-      if (p && p.auto) { const q = Object.assign({}, p); Object.keys(p.auto).forEach(m => { q[m] = null; }); delete q.auto; plan[d] = q; }
-    });
+    const days = weekDays(start).filter(d => d >= from);
+    const late = (d, m) => d === t && now > { pranzo: 870, merenda: 1080, cena: 1260 }[m];   // pasti di oggi già passati
+    const seed = String((ui.planSeed = (ui.planSeed || Date.now() % 1e6) + 1));
+    // via le proposte automatiche; le seconde dosi seguono il pasto in cui si cucina (quelle della settimana prima restano)
+    days.forEach(d => MEAL_KEYS.forEach(m => { if (flagOf(d, m, "auto") && !leftSrc(d, m) && !late(d, m) && !eatenLog(d, m)) clearSlot(d, m); }));
     const known = knownBy(days[0] || from, "pranzo");
+    // ultimo cibo nuovo: dal diario o già in programma prima di questi giorni (per esempio la domenica della settimana scorsa)
     let lastNew = Object.keys(foods).filter(id => foods[id] && foods[id].date).map(id => foods[id].date).sort().pop() || null;
-    const manualNew = days.filter(d => MEALS.some(([m]) => { const r = plan[d] && plan[d][m] && recipeById(plan[d][m]); return r && recipeNeeds(r, knownBy(d, m)).fresh.length; }));
-    const used = {}, alWeek = {}, recent = [], fresh = [];
-    let n = 0, empty = 0;
+    Object.keys(plan).filter(d => d >= t && d < (days[0] || from)).sort().forEach(d => MEAL_KEYS.forEach(m => {
+      const r = recipeById(slotOf(d, m));
+      if (r && recipeNeeds(r, knownBy(d, m)).fresh.length && (!lastNew || d > lastNew)) lastNew = d;
+    }));
+    const manualNew = days.filter(d => MEAL_KEYS.some(m => { const r = recipeById(slotOf(d, m)); return r && recipeNeeds(r, knownBy(d, m)).fresh.length; }));
+    const used = {}, alWeek = {}, recent = [], fresh = [], grp = {};
+    const mains = days.reduce((s, d) => s + (mealsOn(d) === 2 ? 2 : 1), 0) || 1;
+    const count = (r, ids, n, m) => {
+      used[r.id] = (used[r.id] || 0) + n; recent.push(r.id);
+      const g = m !== "merenda" && groupOf(ids); if (g) grp[g.k] = (grp[g.k] || 0) + n;
+    };
+    let n = 0, cooked = 0, empty = 0;
     days.forEach(d => {
       const age0 = (ageAt(d) || { m: 6 }).m, s0 = season(parseISO(d));
-      const pool = recipesForAge(age0).filter(r => ["pappa", "base", "famiglia", "pezzi"].includes(r.cat) && r.id !== "brodo-vegetale");
-      const want = mealsOn(d) === 2 ? ["pranzo", "cena"] : ["pranzo"];
-      const p = plan[d] = Object.assign({ pranzo: null, cena: null }, plan[d] || {});
-      MEALS.forEach(([m]) => {
-        const mine = p[m] && recipeById(p[m]);
+      wantMeals(d).concat(MEAL_KEYS.filter(m => slotOf(d, m) && !wantMeals(d).includes(m))).sort((a, b) => mealOrd(a) - mealOrd(b)).forEach(m => {
+        const mine = recipeById(slotOf(d, m));
         if (mine) {
           const nm = recipeNeeds(mine, known);
           if (nm.fresh.length) lastNew = d;
-          nm.ids.forEach(id => known.add(id)); used[mine.id] = (used[mine.id] || 0) + 1; recent.push(mine.id); return;
+          nm.ids.forEach(id => known.add(id));
+          if (!leftSrc(d, m)) { if (dosesAt(d, m) === 2 && !leftOf(d, m) && !late(d, m) && placeSecond(d, m, false)) n++; count(mine, nm.ids, leftOf(d, m) ? 2 : 1, m); }
+          else if (leftSrc(d, m).d < days[0]) count(mine, nm.ids, 1, m);
+          return;
         }
-        if (!want.includes(m) || (p.skip && p.skip[m])) return;
-        const canNew = m === "pranzo" && (!lastNew || daysBetween(parseISO(lastNew), parseISO(d)) >= NEW_EVERY)
+        if (flagOf(d, m, "skip") || late(d, m)) return;
+        const canNew = m !== "cena" && (!lastNew || daysBetween(parseISO(lastNew), parseISO(d)) >= NEW_EVERY)
           && !manualNew.some(x => x !== d && Math.abs(daysBetween(parseISO(x), parseISO(d))) < NEW_EVERY);
+        const cats = m === "merenda" ? ["merenda"].concat(age0 >= 8 ? ["colazione"] : []) : ["pappa", "famiglia", "pezzi"];
+        // gruppi (carne, pesce…) già presenti negli altri pasti della giornata e del giorno dopo, dove andrà la seconda dose
+        const near = new Set([d, nextDay(d)].flatMap(dd => mainMeals(dd).map(mm => { const x = recipeById(slotOf(dd, mm)), g = x && groupOf(recipeNeeds(x, known).ids); return g && g.k; })).filter(Boolean));
         let best = null;
-        pool.forEach(r => {
+        recipesForAge(age0).filter(r => cats.includes(r.cat)).forEach(r => {
           const f = recipeFit(r, known);
           if (f.fit === "no" || (f.fit === "nuovo" && !canNew)) return;
-          let sc = hashNum(seed + d + m + r.id) * 2;
+          let sc = hashNum(seed + d + m + r.id) * 2.5;
           if (f.fit === "nuovo") {
             // nei giorni del cibo nuovo, meglio una pappa semplice con il nuovo cibo ben riconoscibile
             const cat = foodById(f.fresh[0]).cat;
@@ -1843,24 +2109,145 @@
           }
           if (r.seasons.length) sc += r.seasons.includes(s0) ? 2 : -6;
           sc -= 4 * (used[r.id] || 0);
-          if (recent.slice(-2).includes(r.id)) sc -= 6;
+          if (recent.slice(-3).includes(r.id)) sc -= 6;
           f.al.forEach(a => { sc += !alWeek[a] ? 2 : alWeek[a] >= 2 ? -2 : 0; });
           if (age0 >= 8 && ["pezzi", "famiglia"].includes(r.cat)) sc += 1;
+          if (m !== "merenda") {
+            const g = groupOf(f.ids), dn = canKeep(r) ? 2 : 1;
+            if (g) { const room = Math.max(1, Math.round(g.max * mains / 14)) - (grp[g.k] || 0) - dn; sc += room >= 0 ? 4 : room * 3; if (near.has(g.k)) sc -= 5; }
+            else if (age0 >= 7) sc -= 3;   // dai 7 mesi una pappa completa ha anche una fonte di proteine e ferro
+          }
           if (!best || sc > best.sc) best = { r, f, sc };
         });
         if (!best) { empty++; return; }
-        p[m] = best.r.id;
-        p.auto = Object.assign({}, p.auto || {}, { [m]: 1 });
+        putSlot(d, m, best.r.id, { auto: 1 }); n++; cooked++;
+        const second = canKeep(best.r) ? placeSecond(d, m, false) : null;
+        if (second) n++; else if (canKeep(best.r)) putSlot(d, m, best.r.id, { auto: 1, one: 1 });   // nessun pasto libero entro domani: una dose
         best.f.ids.forEach(id => known.add(id));
         if (best.f.fit === "nuovo") { lastNew = d; fresh.push([d, best.f.fresh[0]]); }
-        best.f.al.forEach(a => { alWeek[a] = (alWeek[a] || 0) + 1; });
-        used[best.r.id] = (used[best.r.id] || 0) + 1; recent.push(best.r.id); n++;
+        best.f.al.forEach(a => { alWeek[a] = (alWeek[a] || 0) + (second ? 2 : 1); });
+        count(best.r, best.f.ids, second ? 2 : 1, m);
       });
     });
     S.set("plan", plan);
-    return { n, empty, fresh, moved: moved && from > iso(today0()), from };
+    return { n, cooked, empty, fresh, moved: moved && from > t, from };
   }
-  // Lista della spesa condivisa con la famiglia
+
+  /* --- Menu di oggi, nella pagina Oggi --- */
+  const eatenLog = (d, m) => { const id = slotOf(d, m); return id ? diaryAll().find(x => x.type === "pasto" && x.date === d && x.rec === id && x.slot === m) || null : null; };
+  function todayMenuCard() {
+    const t = iso(today0()), nx = nextDay(t);
+    if (planFrom() > t) return "";
+    const rows = MEAL_KEYS.filter(m => slotOf(t, m)).map(m => {
+      const r = recipeById(slotOf(t, m));
+      if (!r) return "";
+      const src = leftSrc(t, m), sec = leftOf(t, m), done = eatenLog(t, m);
+      const sub = done ? "Segnata nel diario" : src ? "🥡 Seconda dose, già pronta: da finire oggi" : dosesAt(t, m) === 2 ? "👩‍🍳 Cucina 2 dosi" + (sec ? " · l'altra " + whenTxt(sec.d, sec.m) : "") : "👩‍🍳 Da cucinare";
+      return `<div class="tm-row${done ? " done" : ""}"><button class="tm-main" data-act="plan-open" data-d="${t}" data-m="${m}"><span class="wk-e">${r.e}</span><span class="grow"><small>${mealLabel(m)}</small><b>${esc(r.t)}</b><small>${sub}</small></span></button>
+        ${done ? `<span class="tm-ok" aria-label="Segnata">✓</span>` : `<button class="btn ghost small" data-act="plan-eat" data-d="${t}" data-m="${m}">Mangiata</button>`}</div>`;
+    }).join("");
+    const tomorrow = MEAL_KEYS.filter(m => slotOf(nx, m)), toCook = tomorrow.filter(m => dosesAt(nx, m)).map(m => recipeById(slotOf(nx, m)).t);
+    const tip = !tomorrow.length ? "" : toCook.length ? "Domani cucini: " + toCook.join(" e ") + "." : "Domani non cucini: ci sono le seconde dosi già pronte.";
+    return `<div class="card"><div class="section-title" style="margin:0 0 6px"><h2>🍽️ Menu di oggi</h2><a href="#/settimana">Settimana ›</a></div>
+      ${rows || `<p class="small muted" style="margin:0 0 8px">Per oggi non c'è niente in programma.</p><a class="btn ghost small" href="#/settimana">✨ Prepara il menu della settimana</a>`}
+      ${tip ? `<p class="small muted" style="margin:8px 0 0">${esc(tip)}</p>` : ""}</div>`;
+  }
+
+  /* --- Menu della settimana in PDF --- */
+  function openMenuPdf() {
+    const o = ui.pdf = ui.pdf || { rec: true, shop: true };
+    const row = (k, e, t, sub) => `<button class="food" data-act="pdf-opt" data-k="${k}"><span class="st">${e}</span><span class="grow">${t}<br><span class="small muted">${sub}</span></span><span class="ms-chk${o[k] ? " on" : ""}">${o[k] ? "✓" : ""}</span></button>`;
+    const start = weekStart(), share = !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "menu.pdf", { type: "application/pdf" })] }));
+    openSheet(`<h2>📄 Menu in PDF</h2>
+      <p class="small muted" style="margin-top:-6px">Settimana ${fmt(start, { day: "numeric", month: "long" })} – ${fmt(addDays(start, 6), { day: "numeric", month: "long" })}. La prima pagina è il menu, da stampare o mandare a chi cucina.</p>
+      <div class="card" style="padding:0;overflow:hidden">${row("rec", "👩‍🍳", "Aggiungi le ricette", "Ingredienti già per le dosi che cucini e procedimento")}${row("shop", "🛒", "Aggiungi la lista della spesa", "Quantità sommate, divise per reparto")}</div>
+      <div class="btn-row">${share ? `<button class="btn" data-act="pdf-menu" data-v="share" style="flex:1">📤 Condividi o stampa</button>` : ""}<button class="btn${share ? " ghost" : ""}" data-act="pdf-menu" data-v="save" style="flex:1">⬇️ Scarica</button></div>
+      <button class="btn ghost block" data-act="close" style="margin-top:8px">Chiudi</button>`);
+  }
+  const plain = s => String(s).replace(/^[^\p{L}\p{N}«]+/u, "");   // toglie l'emoji iniziale (il carattere del PDF non ce l'ha)
+  function menuPdf(o) {
+    const start = weekStart(), keys = weekDays(start), who = settings.name || "", title = "Il menu" + (who ? " di " + who : " della settimana");
+    const d = PiccoloPdf({ title: title + " " + iso(start), footer: "Piccoli Passi · menu della settimana" });
+    const C = { ink: "#3B2F2A", mute: "#7A6A62", main: "#B24A31", soft: "#FCE3D8", green: "#2F6B50", greenS: "#E2F0E8", cream: "#FBF1E8" };
+    d.h1(title, fmt(start, { day: "numeric", month: "long" }) + " – " + fmt(addDays(start, 6), { day: "numeric", month: "long", year: "numeric" }));
+    const cols = ["pranzo"].concat(keys.some(k => slotOf(k, "merenda")) ? ["merenda"] : [], keys.some(k => slotOf(k, "cena")) || keys.some(k => mealsOn(k) === 2) ? ["cena"] : []);
+    const dw = 62, cw = (d.inner - dw) / cols.length, x0 = d.M;
+    d.rect(x0, d.y, d.inner, 20, { fill: C.main, r: 6 });
+    cols.forEach((m, i) => d.text(plain(mealLabel(m)), x0 + dw + i * cw + 8, d.y + 14, { size: 10.5, bold: true, color: "#FFFFFF" }));
+    d.y += 25;
+    keys.forEach((k, ri) => {
+      const cells = cols.map(m => {
+        const r = recipeById(slotOf(k, m));
+        if (!r) return { t: [flagOf(k, m, "skip") || wantMeals(k).includes(m) ? "–" : m === "cena" ? "latte" : "–"], none: true, tags: [] };
+        const src = leftSrc(k, m), n = dosesAt(k, m), sec = leftOf(k, m), f = src ? null : recipeFit(r, knownBy(k, m)), tags = [];
+        if (src) tags.push(["Seconda dose: da finire", C.greenS, C.green]);
+        else if (n === 2) tags.push(["Cucina 2 dosi" + (sec ? (sec.d === k ? " (l'altra stasera)" : " (l'altra domani)") : ""), C.soft, C.main]);
+        else tags.push(["Cucina 1 dose", C.soft, C.main]);
+        if (f && f.fit === "nuovo" && k >= iso(today0())) tags.push(["Nuovo: " + foodName(f.fresh[0]).toLowerCase(), "#FDF1D3", "#8A6206"]);
+        return { t: d.wrap(r.t, cw - 16, 10.5, true), tags, sub: f ? [f.swap.length ? "con " + f.swap.map(foodName).join(", ").toLowerCase() : "", f.without.length ? "senza " + f.without.map(foodName).join(", ").toLowerCase() : ""].filter(Boolean).join(" · ") : "" };
+      });
+      const h = Math.max(46, ...cells.map(c => c.t.length * 13 + c.tags.length * 15 + (c.sub ? 11 : 0) + 14)), day = parseISO(k);
+      d.ensure(h + 4);
+      d.rect(x0, d.y, d.inner, h, { fill: ri % 2 ? "#FFFFFF" : "#FFFAF5", stroke: "#EFE0D3", r: 6 });
+      d.text(cap(fmt(day, { weekday: "short" })), x0 + dw / 2, d.y + h / 2 - 3, { size: 10, bold: true, color: C.main, align: "center" });
+      d.text(String(day.getDate()), x0 + dw / 2, d.y + h / 2 + 14, { size: 17, bold: true, color: C.ink, align: "center" });
+      cells.forEach((c, i) => {
+        const x = x0 + dw + i * cw;
+        d.line(x, d.y + 6, x, d.y + h - 6, "#EFE0D3", 0.7);
+        let y = d.y + 17;
+        c.t.forEach(s => { d.text(s, x + 8, y, { size: 10.5, bold: !c.none, color: c.none ? "#B5A79E" : C.ink }); y += 13; });
+        if (c.sub) { d.text(c.sub, x + 8, y - 1, { size: 8.5, color: C.mute }); y += 11; }
+        c.tags.forEach(([s, bg, fg]) => { d.pill(s, x + 7, y - 6, { fill: bg, color: fg }); y += 15; });
+      });
+      d.y += h + 4;
+    });
+    const cooks = cookList(keys);
+    d.gap(4); d.ensure(92);
+    d.rect(x0, d.y, d.inner, 84, { fill: C.greenS, r: 8 });
+    d.text("Per la seconda dose", x0 + 12, d.y + 17, { size: 10.5, bold: true, color: C.green });
+    ["Dividi subito le due porzioni: quella che non serve va in un contenitore pulito e chiuso, in frigo entro 2 ore.",
+      "Mangiala entro il giorno dopo. Scaldala bene fino a farla fumare, mescola e falla intiepidire prima di servirla.",
+      "Si scalda una volta sola. Quello che resta nel piatto si butta: non torna in frigo."].forEach((s, i) => { d.text("•", x0 + 12, d.y + 34 + i * 15, { size: 9.5, color: C.green, bold: true }); d.text(s, x0 + 22, d.y + 34 + i * 15, { size: 9 }); });
+    d.y += 92;
+    if (o.rec && cooks.length) {
+      d.page(); d.h1("Le ricette", "Ingredienti già calcolati per le dosi che cucini. Niente sale né zucchero aggiunti.");
+      const seen = new Map();
+      cooks.forEach(c => { const e = seen.get(c.r.id + "|" + c.f) || Object.assign({ on: [] }, c); e.on.push(c); seen.set(c.r.id + "|" + c.f, e); });
+      [...seen.values()].forEach(c => {
+        d.ensure(120); d.h2(c.r.t);
+        d.p(c.on.map(x => cap(fmt(parseISO(x.d), { weekday: "long" })) + " a " + x.m + (x.doses === 2 ? " · 2 dosi" + (x.second ? " (la seconda " + (x.second.d === x.d ? "la sera stessa" : fmt(parseISO(x.second.d), { weekday: "long" }) + " a " + x.second.m) + ")" : "") : " · 1 dose")).join("; ") + " · " + c.r.min + " minuti", { size: 9, color: C.mute });
+        d.gap(3);
+        c.r.ing.forEach(i => d.li(Quantita.scale(i, c.f), { size: 9.5 }));
+        d.gap(3);
+        recipeSteps(c.r).steps.forEach(([s, set], i) => d.li(s + (set ? " [" + set + "]" : ""), { size: 9.5, mark: (i + 1) + ".", indent: 16 }));
+        if (doseInfo(c.r.id).nota) d.p(doseInfo(c.r.id).nota, { size: 9, color: C.green });
+      });
+    }
+    if (o.shop && cooks.length) {
+      const items = Quantita.shop(cooks);
+      d.page(); d.h1("Lista della spesa", "Per " + plural(cooks.length, "preparazione", "preparazioni") + ". Controlla prima cosa hai già in casa.");
+      Quantita.DEPTS.forEach(([k, l]) => {
+        const xs = items.filter(i => i.cat === k);
+        if (!xs.length) return;
+        d.h2(plain(l));
+        const half = Math.ceil(xs.length / 2), y0 = (d.ensure(Math.min(half, 30) * 17), d.y);
+        xs.forEach((x, i) => { const col = i < half ? 0 : 1, y = y0 + (col ? i - half : i) * 17; d.rect(d.M + col * d.inner / 2, y + 1, 9, 9, { stroke: "#B5A79E", r: 2 }); d.text(x.t, d.M + col * d.inner / 2 + 16, y + 9.5, { size: 10 }); });
+        d.y = y0 + half * 17;
+      });
+    }
+    return d.bytes();
+  }
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  // Condivide il file (stampa, WhatsApp, File…) oppure lo scarica
+  async function sendFile(bytes, fname, type, share) {
+    if (share) {
+      try { await navigator.share({ files: [new File([bytes], fname, { type })], title: fname.replace(/\.\w+$/, "").replace(/-/g, " ") }); return; }
+      catch (e) { if (e && e.name === "AbortError") return; }   // annullato; per altri errori si scarica
+    }
+    download(fname, bytes, type); toast("PDF pronto: lo trovi tra i file scaricati 📄");
+  }
+
+  /* --- Lista della spesa condivisa con la famiglia --- */
   const shopAll = () => (shop || []).filter(x => x && !x.del);
   function addShop(t, src) {
     const key = normTxt(t);
@@ -1869,29 +2256,33 @@
     return true;
   }
   function viewShop() {
-    const xs = shopAll(), todo = xs.filter(x => !x.done), got = xs.filter(x => x.done);
+    const xs = shopAll(), todo = xs.filter(x => !x.done), got = xs.filter(x => x.done), sync = raw.get("sync", null);
     const row = x => `<div class="shop-row${x.done ? " done" : ""}"><button class="shop-chk" data-act="shop-toggle" data-id="${esc(x.id)}" aria-label="${x.done ? "Da riprendere" : "Preso"}">${x.done ? "✓" : ""}</button>
-      <span class="grow">${esc(x.t)}${x.src || (x.by && raw.get("sync", null)) ? `<small>${esc([x.src, x.by && raw.get("sync", null) ? "✍️ " + x.by : ""].filter(Boolean).join(" · "))}</small>` : ""}</span>
+      <span class="grow">${esc(x.t)}${x.src || (x.by && sync) ? `<small>${esc([x.src, x.by && sync ? "✍️ " + x.by : ""].filter(Boolean).join(" · "))}</small>` : ""}</span>
       <button class="shop-del" data-act="shop-del" data-id="${esc(x.id)}" aria-label="Togli">✕</button></div>`;
+    const depts = Quantita.DEPTS.map(([k, l]) => [l, todo.filter(x => Quantita.deptOf(x.t) === k)]).filter(([, l]) => l.length);
     return `
-      <form id="shopForm" class="shop-add"><input type="text" name="t" placeholder="Aggiungi (es. pannolini)" autocomplete="off" required><button class="btn" type="submit">＋</button></form>
+      <form id="shopForm" class="shop-add"><input type="text" name="t" placeholder="Aggiungi (es. pannolini)" autocomplete="off" required><button class="btn" type="submit" aria-label="Aggiungi">＋</button></form>
       <div class="btn-row" style="margin:0 0 12px"><button class="btn ghost small" data-act="shop-add-plan">🗓️ Ingredienti della settimana</button>
         ${got.length ? `<button class="btn ghost small" data-act="shop-clear">Togli i presi (${got.length})</button>` : ""}</div>
-      ${todo.length ? `<div class="card" style="padding:4px 0">${todo.map(row).join("")}</div>` : `<div class="empty"><b>🛒</b>La lista è vuota.${raw.get("sync", null) ? " È condivisa con la famiglia: quello che aggiungi lo vedono anche loro." : ""}</div>`}
+      ${todo.length ? depts.map(([l, list]) => `<div class="wk-sep shop-dept">${l}</div><div class="card" style="padding:4px 0">${list.map(row).join("")}</div>`).join("") : `<div class="empty"><b>🛒</b>La lista è vuota.${sync ? " È condivisa con la famiglia: quello che aggiungi lo vedono anche loro." : ""}</div>`}
       ${got.length ? `<div class="section-title"><h2>Presi</h2></div><div class="card" style="padding:4px 0">${got.map(row).join("")}</div>` : ""}`;
   }
+  // Ingredienti di quello che si cucina da oggi in poi, con le quantità sommate per le dosi previste. Rifarlo aggiorna le quantità
+  // invece di aggiungere doppioni (pk = settimana + articolo).
   function planIngredientsToShop() {
-    const start = weekStart();
+    const start = weekStart(), wk = iso(start), t = iso(today0());
+    const cooks = cookList(weekDays(start).filter(d => d >= t)), items = Quantita.shop(cooks), src = "Menu " + fmt(start, { day: "numeric", month: "short" }) + " – " + fmt(addDays(start, 6), { day: "numeric", month: "short" });
     let n = 0;
-    // solo i giorni che devono ancora venire, senza gli ingredienti facoltativi
-    for (let k = 0; k < 7; k++) {
-      if (iso(addDays(start, k)) < iso(today0())) continue;
-      const p = plan[iso(addDays(start, k))] || {};
-      MEALS.forEach(([m]) => {
-        const r = p[m] && recipeById(p[m]);
-        if (r) r.ing.filter(i => !/^(niente|acqua|1 litro d'acqua)/i.test(i) && !/facoltativ/i.test(i)).forEach(i => { if (addShop(i.replace(/\s*\(.*\)\s*$/, ""), r.t)) n++; });
-      });
-    }
+    const keep = new Set();
+    items.forEach(it => {
+      const pk = wk + "|" + it.k, old = shopAll().find(x => x.pk === pk);
+      keep.add(pk);
+      if (old) { if (!old.done && old.t !== it.t) { old.t = it.t; n++; } return; }
+      shop.push({ id: "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: it.t, src, pk, done: false, by: me() || undefined }); n++;
+    });
+    // articoli della stessa settimana che il nuovo menu non usa più
+    shop = shop.map(x => (x && !x.del && !x.done && x.pk && x.pk.startsWith(wk + "|") && !keep.has(x.pk) ? { id: x.id, del: true } : x));
     S.set("shop", shop);
     return n;
   }
@@ -1916,7 +2307,7 @@
   // Segnali per cui è bene parlarne con il pediatra (indicazioni generali, per fascia di età delle tappe)
   const WATCH_FLAGS = [
     ["Non segue con lo sguardo le persone o gli oggetti che si muovono", "Non sorride alle persone", "Non regge la testa quando sta a pancia in giù", "Non si gira verso i suoni o non si spaventa per un rumore forte"],
-    ["Verso i 9 mesi non sta seduto, nemmeno con un appoggio", "Non risponde quando lo si chiama per nome", "Non fa versi o lallazioni", "Non mostra interesse per giochi e persone"],
+    ["Verso i 9 mesi non sta seduto, nemmeno con un appoggio", "Non risponde quando lo si chiama per nome", "Non fa versi o lallazioni", "Non mostra interesse per giochi e persone", "Usa sempre la stessa mano o muove meno un lato del corpo"],
     ["A 12 mesi non si sposta in nessun modo (né gattona né striscia)", "Non sta in piedi con un appoggio", "Non indica e non fa «ciao» con la mano", "Non dice sillabe come «ma-ma» o «pa-pa»"],
     ["A 18 mesi non cammina", "Non dice almeno qualche parola", "Non indica per mostrarvi qualcosa", "Non imita i gesti degli adulti"],
     ["A 24 mesi non mette insieme due parole", "Non sa a cosa servono oggetti comuni (spazzola, cucchiaio, telefono)", "Non segue richieste semplici", "Non imita azioni o parole"]
@@ -1936,7 +2327,7 @@
       const d = iso(today0()), id = "l" + Date.now().toString(36);
       diary.push({ id, date: d, type: "traguardo", time: nowHM(), t: item, by: me() || undefined }); S.set("diary", diary);
       ms[k] = { date: d, log: id };
-      toast("Bravissimo! ⭐ Segnato nel diario (puoi cambiare la data da lì)");
+      toast((settings.sex === "f" ? "Bravissima" : "Bravissimo") + "! ⭐ Segnato nel diario (puoi cambiare la data da lì)");
     }
     S.set("ms", ms); render(true);
   }
@@ -1977,10 +2368,10 @@
       const cur = MILESTONES.find(x => m >= x.min && m < x.max) || MILESTONES[m < 4 ? 0 : MILESTONES.length - 1];
       body = `<a class="card list-card tint-purple" href="#/mese"><div class="big-emoji">📆</div><div class="grow"><h3>Mese per mese</h3><div class="meta">Cosa aspettarsi e come affrontarlo: sonno, dentini, distacchi…</div></div><span class="muted">›</span></a>
         <p class="small muted">Sono indicazioni medie: ogni bambino ha i suoi tempi, e anche alcune settimane o mesi di differenza sono normali. Se qualcosa ti preoccupa, parlane con il pediatra.</p>
-        <p class="small"><b>Tocca una tappa</b> quando ${name()} la raggiunge: finisce nel diario come «prima volta», con la data.</p>
+        <p class="small"><b>Tocca una tappa</b> quando ${nameMid()} la raggiunge: finisce nel diario come «prima volta», con la data.</p>
         ${MILESTONES.map((x, xi) => { const done = x.items.filter(i => msOf(i)).length; return `<div class="card ${x === cur ? "tint-green" : ""}">
           <div class="card-kicker">${x === cur ? "📍 Questa età · " : ""}${x.t}<span style="margin-left:auto">${done}/${x.items.length}</span></div>
-          ${x.items.map(i => { const d = msOf(i); return `<button class="ms-row${d ? " on" : ""}" data-act="ms-toggle" data-k="${msKey(i)}"><span class="ms-chk">${d ? "✓" : ""}</span><span class="grow">${esc(i)}${d ? `<small>il ${fmt(parseISO(d.date), { day: "numeric", month: "long" })}</small>` : ""}</span></button>`; }).join("")}
+          ${x.items.map(i => { const d = msOf(i); return `<button class="ms-row${d ? " on" : ""}" data-act="ms-toggle" data-k="${msKey(i)}"><span class="ms-chk">${d ? "✓" : ""}</span><span class="grow">${esc(i)}${d ? `<small>${dayPrep(parseISO(d.date), "il")}${fmt(parseISO(d.date), { day: "numeric", month: "long" })}</small>` : ""}</span></button>`; }).join("")}
           ${(window.MILESTONE_GEAR || [])[xi] ? `<details class="ms-gear"${x === cur ? " open" : ""}><summary>🧰 Cosa può servire in questa fase</summary><ul>${MILESTONE_GEAR[xi].map(w => `<li>${esc(w)}</li>`).join("")}</ul></details>` : ""}
           ${WATCH_FLAGS[xi] ? `<details class="ms-watch"><summary>🩺 Quando parlarne con il pediatra</summary><ul>${WATCH_FLAGS[xi].map(w => `<li>${esc(w)}</li>`).join("")}</ul></details>` : ""}
           ${x === cur ? `<button class="link-btn small" data-act="set" data-k="playTab" data-v="giochi" style="margin-top:8px">🧸 Giochi per accompagnarlo in questa fase ›</button>` : ""}
@@ -1992,7 +2383,7 @@
       const list = tipsForAge(m);
       const first = pick(list, 0);
       const ordered = first ? [first].concat(list.filter(t => t !== first)) : list;
-      body = ordered.map((t, i) => `<div class="card ${i === 0 ? "tint-yellow" : ""}"><div class="card-kicker">${i === 0 ? "💡 Oggi · " : ""}${esc(t.cat)}</div><p>${esc(t.t)}</p></div>`).join("");
+      body = !ordered.length ? `<div class="empty"><b>💡</b>Per questa età non ci sono ancora consigli: guarda i giochi e i libri.</div>` : ordered.map((t, i) => `<div class="card ${i === 0 ? "tint-yellow" : ""}"><div class="card-kicker">${i === 0 ? "💡 Oggi · " : ""}${esc(t.cat)}</div><p>${esc(t.t)}</p></div>`).join("");
     }
     return `
       <div class="hero" style="padding:16px 18px">
@@ -2030,7 +2421,7 @@
     let when = "";
     if (d) {
       when = fmt(d, { weekday: "long", day: "numeric", month: "long" });
-      if (ev.end && ev.end !== ev.start) when = "dal " + fmt(d) + " al " + fmt(parseISO(ev.end), { day: "numeric", month: "long", year: "numeric" });
+      if (ev.end && ev.end !== ev.start) when = dayPrep(d, "dal") + fmt(d) + " " + dayPrep(parseISO(ev.end), "al") + fmt(parseISO(ev.end), { day: "numeric", month: "long", year: "numeric" });
       if (ev.time) when += " · " + esc(ev.time);
     } else when = esc(ev.when || "Data da confermare");
     const placeRaw = [ev.place, ev.town].filter(Boolean).join(", "), place = esc(placeRaw);
@@ -2058,7 +2449,7 @@
 
   function eventMini(ev) {
     const d = parseISO(ev.start);
-    const when = ev.end && ev.end !== ev.start ? "fino al " + fmt(parseISO(ev.end)) : fmt(d, { weekday: "long" }) + (ev.time ? " · " + esc(ev.time) : "");
+    const when = ev.end && ev.end !== ev.start ? "fino " + dayPrep(parseISO(ev.end), "al") + fmt(parseISO(ev.end)) : fmt(d, { weekday: "long" }) + (ev.time ? " · " + esc(ev.time) : "");
     return `<a class="card list-card" href="#/eventi">
       ${dateBox(ev)}
       <div class="grow"><h3>${esc(ev.t)}</h3><div class="meta">${when}${ev.town || ev.place ? " · 📍 " + esc(ev.town || ev.place) : ""}</div></div></a>`;
@@ -2106,11 +2497,11 @@
     let body = "";
     if (ui.evTab === "prossimi") {
       const up = upcomingEvents();
-      const tbd = packList("events").filter(e => !e.start && withinKm(e));
+      const tbd = packList("events").filter(e => !e.start && withinKm(e) && !tbdOver(e, updated));
       const staleDays = updated ? daysBetween(parseISO(updated), today0()) : 0;
       body = `${homeLine}
         ${local ? kmChips : ""}
-        ${local ? `<div class="note small">📌 Elenco curato della zona «${esc(nearPacks()[0].name)}», aggiornato al ${fmt(parseISO(updated), { day: "numeric", month: "long", year: "numeric" })}${staleDays > 30 ? ` (<b>più di un mese fa</b>)` : ""}. Prima di andare <b>controlla sempre date e orari sul sito dell'organizzatore</b>.</div>` : ""}
+        ${local ? `<div class="note small">📌 Elenco curato della zona «${esc(nearPacks()[0].name)}», aggiornato ${dayPrep(parseISO(updated), "al")}${fmt(parseISO(updated), { day: "numeric", month: "long", year: "numeric" })}${staleDays > 30 ? ` (<b>più di un mese fa</b>)` : ""}. Prima di andare <b>controlla sempre date e orari sul sito dell'organizzatore</b>.</div>` : ""}
         ${up.length ? `<div class="section-title"><h2>In calendario</h2></div>${up.some(e => e.news) ? `<p class="small muted" style="margin:-4px 0 10px">🗞️ = trovato in automatico nelle notizie locali: la data è letta dal titolo, controlla i dettagli nell'articolo.</p>` : ""}${up.map(eventCard).join("")}` : (local ? `<div class="empty"><b>📅</b>Nessun evento in arrivo con data certa.</div>` : "")}
         ${tbd.length ? `<div class="section-title"><h2>In arrivo, date da confermare</h2></div>${tbd.map(eventCard).join("")}` : ""}
         ${feedCard()}
@@ -2232,7 +2623,7 @@
       }
       return `<div class="card"><div class="row" style="align-items:flex-start"><div class="big-emoji">${al.e}</div>
         <div class="grow"><h3 style="margin:0">${al.n}</h3>
-          <span class="tag ${tagc}">${status}</span>${x.s ? `<span class="tag">dal ${fmt(parseISO(x.s.first), { day: "numeric", month: "short" })}</span>` : ""}
+          <span class="tag ${tagc}">${status}</span>${x.s ? `<span class="tag">${dayPrep(parseISO(x.s.first), "dal")}${fmt(parseISO(x.s.first), { day: "numeric", month: "short" })}</span>` : ""}
           <p class="small" style="margin:6px 0 0">${esc(x.how)}${x.recipe ? ` <a href="#/ricetta/${x.recipe}">Ricetta ›</a>` : ""}</p>
           ${btn ? `<div class="btn-row">${btn}</div>` : ""}</div></div></div>`;
     };
@@ -2395,33 +2786,33 @@
     const list = fam ? familyAppts() : appts.map(ap => Object.assign({}, ap, { kid: settings }));
     const upcoming = list.filter(x => parseISO(x.date) >= t).sort((x, y) => (x.date + (x.time || "")).localeCompare(y.date + (y.time || "")));
     const past = list.length - upcoming.length;
-    const item = (id, title, dueM, detail) => {
-      const due = a ? addMonths(a.birth, dueM) : null;
+    const item = (id, title, x, detail) => {
+      const due = a ? dueDate(x, a.birth) : null, dueM = x.m;
       const d = health[id];
-      const soon = !d && due && daysBetween(t, due) <= 45 && daysBetween(t, due) >= -60;
+      const soon = !d && due && daysBetween(t, due) <= 45 && daysBetween(t, due) >= (x.season ? -200 : -60);
       return `<label class="check"><input type="checkbox" data-act="h-toggle" data-id="${id}" ${d ? "checked" : ""}>
         <span class="grow"><span class="title">${esc(title)}</span>
-        ${due ? `<span class="when">${dueM < 72 ? "Intorno " + dayPrep(due, "al") + fmt(due, { day: "numeric", month: "long", year: "numeric" }) : "Verso i 6 anni"}</span>` : ""}
-        ${d ? `<span class="tag green">fatto · ${fmt(parseISO(d), { day: "numeric", month: "short" })}</span>` : soon ? (daysBetween(t, due) < 0 ? `<span class="tag yellow">da segnare</span>` : `<span class="tag peach">in arrivo</span>`) : ""}
+        ${due ? `<span class="when">${x.season ? "Gratuito, da ottobre a marzo" : dueM < 72 ? "Intorno " + dayPrep(due, "al") + fmt(due, { day: "numeric", month: "long", year: "numeric" }) : "Verso i 6 anni"}</span>` : ""}
+        ${d ? `<span class="tag green">fatto</span> <input type="date" class="h-date" data-h="${id}" value="${esc(d)}" max="${iso(t)}" ${settings.birth ? `min="${esc(settings.birth)}"` : ""} aria-label="Quando è stato fatto">` : soon ? (daysBetween(t, due) < 0 ? `<span class="tag yellow">da segnare</span>` : `<span class="tag peach">in arrivo</span>`) : ""}
         <span class="detail">${detail}</span></span></label>`;
     };
     // Le voci scadute da più di 2 mesi e non segnate finiscono in un gruppo chiuso
     const split = rows => {
-      const old = rows.filter(r => a && !health[r.id] && daysBetween(addMonths(a.birth, r.m), t) > 60);
+      const old = rows.filter(r => a && !health[r.id] && !r.season && daysBetween(addMonths(a.birth, r.m), t) > 60);
       const cur = rows.filter(r => !old.includes(r));
       return cur.map(r => r.html).join("") + (old.length ? `<details class="group" style="box-shadow:none;margin:10px 0 0"><summary>Già passati, non segnati (${old.length})</summary><div style="padding:0 12px">${old.map(r => r.html).join("")}</div></details>` : "");
     };
     return `
       <button class="btn block" data-act="ap-add">➕ Aggiungi appuntamento</button>
       <div class="section-title"><h2>Prossimi appuntamenti</h2></div>
-      ${kids.length > 1 ? `<div class="chips"><button class="chip ${fam ? "" : "on"}" data-act="set" data-k="apptScope" data-v="kid">Solo ${name()}</button><button class="chip ${fam ? "on" : ""}" data-act="set" data-k="apptScope" data-v="family">👨‍👩‍👧‍👦 Tutta la famiglia</button></div>` : ""}
+      ${kids.length > 1 ? `<div class="chips"><button class="chip ${fam ? "" : "on"}" data-act="set" data-k="apptScope" data-v="kid">Solo ${nameMid()}</button><button class="chip ${fam ? "on" : ""}" data-act="set" data-k="apptScope" data-v="family">👨‍👩‍👧‍👦 Tutta la famiglia</button></div>` : ""}
       ${upcoming.map(apptCard).join("") || `<div class="card small muted">Nessun appuntamento. Aggiungi visite e vaccinazioni: con «📅 Calendario» finiscono nel calendario del telefono, con il promemoria il giorno prima.</div>`}
       ${past ? `<p class="small muted">${plural(past, "appuntamento passato", "appuntamenti passati")} (eliminali quando vuoi).</p>${list.filter(x => parseISO(x.date) < t).map(apptCard).join("")}` : ""}
       <div class="section-title"><h2>📋 Bilanci di salute</h2></div>
-      <div class="card">${split(CHECKUPS.map(c => ({ id: "c:" + c.id, m: c.m, html: item("c:" + c.id, c.t, c.m, esc(c.d)) })))}
+      <div class="card">${split(CHECKUPS.map(c => ({ id: "c:" + c.id, m: c.m, html: item("c:" + c.id, c.t, c, esc(c.d)) })))}
         <p class="small muted" style="margin:10px 0 0">Età indicative: il calendario preciso lo concordi con il pediatra. Spunta quando l'avete fatto.</p></div>
       <div class="section-title"><h2>💉 Vaccinazioni</h2></div>
-      <div class="card">${split(VACCINES.map(v => ({ id: "v:" + v.id, m: v.m, html: item("v:" + v.id, v.t, v.m, v.items.map(esc).join(" · ")) })))}
+      <div class="card">${split(vaccineList(a).map(v => ({ id: "v:" + v.id, m: v.m, season: v.season, html: item("v:" + v.id, v.t, v, v.items.map(esc).join(" · ")) })))}
         <p class="small muted" style="margin:10px 0 0">Calendario indicativo nazionale. ${myAsl() && myAsl().certain ? "L'" + esc(myAsl().name) : "La vostra azienda sanitaria"} vi manda la lettera di invito con data e ora: quando arriva, aggiungila come appuntamento. Per dubbi chiedi al pediatra o al servizio vaccinazioni.</p></div>`;
   }
 
@@ -2452,7 +2843,7 @@
     const title = ap.t || (APPT_TYPES[ap.type] || "Appuntamento").replace(/^\S+\s/, "");
     return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Piccoli Passi//IT", "BEGIN:VEVENT", "UID:" + ap.id + "@piccolipassi", "DTSTAMP:" + stamp]
       .concat(when, ["SUMMARY:" + escI(title), "LOCATION:" + escI(ap.place), "DESCRIPTION:" + escI(ap.note),
-        "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY", "DESCRIPTION:" + escI("Domani: " + title), "END:VALARM", "END:VEVENT", "END:VCALENDAR"]).join("\r\n");
+        "BEGIN:VALARM", "TRIGGER:" + (ap.time ? "-P1D" : "-PT15H"), "ACTION:DISPLAY", "DESCRIPTION:" + escI("Domani: " + title), "END:VALARM", "END:VEVENT", "END:VCALENDAR"]).join("\r\n");
   }
 
   function viewQuestions() {
@@ -2506,7 +2897,7 @@
       <div class="section-title"><h2>📖 Cosa fare</h2></div>
       ${videoBlock("emergenze", EMERGENCY_VIDEOS, "disostruzione pediatrica lattante croce rossa")}
       ${EMERGENCY_GUIDE.map((g, i) => `<details class="group" ${i === 0 ? "open" : ""}><summary>${g.e} ${esc(g.t)}</summary><div class="prose" style="padding:0 16px 14px">${g.html}</div></details>`).join("")}
-      <div class="note small">Queste indicazioni sono un promemoria e <b>non sostituiscono un corso di disostruzione e rianimazione pediatrica</b>: fatelo, anche con i nonni. In caso di dubbio chiama sempre il <b>112</b>.</div>`;
+      <div class="note small">Queste indicazioni sono un promemoria e <b>non sostituiscono un corso di disostruzione e rianimazione pediatrica</b>: fatelo, anche con i nonni. In caso di dubbio chiama sempre il <b>118</b>.</div>`;
   }
 
   /* ---------------- Libri e filastrocche ---------------- */
@@ -2535,7 +2926,7 @@
     if (isCur) {
       const last = growth.slice().sort((x, y) => y.date.localeCompare(x.date));
       const lw = last.find(x => x.w), ll = last.find(x => x.l), recent = x => x && daysBetween(parseISO(x.date), today0()) <= 45;
-      if (recent(lw) || recent(ll)) { if (recent(lw)) w = lw.w; if (recent(ll)) l = ll.l; src = "le misure di " + name(); }
+      if (recent(lw) || recent(ll)) { if (recent(lw)) w = lw.w; if (recent(ll)) l = ll.l; const who = settings.name || "tuo figlio"; src = recent(lw) && recent(ll) ? "le misure di " + who : (recent(lw) ? "peso" : "lunghezza") + " di " + who + ", il resto è la media OMS"; }
     }
     const num = (v, d) => (v == null ? "–" : v.toLocaleString("it-IT", { minimumFractionDigits: d, maximumFractionDigits: d }));
     return { w: num(w, w != null && w < 10 ? 2 : 1), l: num(l, 1), src };
@@ -2543,7 +2934,7 @@
   function viewMonth(id) {
     const m = ageM();
     const cur = monthEntry(m);
-    const idx = id != null && id !== "" ? Math.max(0, Math.min(MONTH_GUIDE.length - 1, Number(id))) : MONTH_GUIDE.indexOf(cur);
+    const idx = id != null && id !== "" ? Math.max(0, Math.min(MONTH_GUIDE.length - 1, Math.floor(Number(id)) || 0)) : MONTH_GUIDE.indexOf(cur);
     const e = MONTH_GUIDE[idx], isCur = e === cur;
     const prev = MONTH_GUIDE[idx - 1], next = MONTH_GUIDE[idx + 1];
     const st = monthStats(e, isCur);
@@ -2561,7 +2952,7 @@
         </button>
       </div>
       <h1 class="mt-title">${e.m === 0 ? "Il primo mese di vita" : esc(e.t) + " di vita"}</h1>
-      ${isCur ? `<span class="tag purple">📍 L'età di ${ofName()}</span>` : ""}
+      ${isCur && m <= e.to ? `<span class="tag purple">📍 L'età di ${ofName()}</span>` : ""}
       <p class="mt-intro">${esc(e.intro)}</p>
       ${e.items.map(it => `<h3 class="mt-h">${it.e} ${esc(it.t)}</h3>
         <p class="mt-p"><b>Cosa aspettarsi.</b> ${esc(it.expect)}</p>
@@ -2591,7 +2982,7 @@
       t.oncomplete = () => res(rq && rq.result);
       t.onerror = () => rej(t.error);
     }));
-    return { get: k => tx("readonly", st => st.get(k)), set: (k, v) => tx("readwrite", st => st.put(v, k)), del: k => tx("readwrite", st => st.delete(k)) };
+    return { get: k => tx("readonly", st => st.get(k)), set: (k, v) => tx("readwrite", st => st.put(v, k)), del: k => tx("readwrite", st => st.delete(k)), clear: () => tx("readwrite", st => st.clear()) };
   })();
   let photoUrls = [];
   function hydratePhotos() {
@@ -2679,7 +3070,9 @@
   var SYNC_LOCAL_ONLY = ["sync", "activeKid", "evKm", "theme", "installDismissed", "feed", "cookMode", "photoQueue", "photoShare", "me", "onboarded", "lastBackup", "notified"];
   var syncing = false, syncTimer = null, applyingRemote = false, pendingRender = false;
   // Si sta scrivendo in un campo della pagina: si aggiorna quando si esce dal campo
-  const editing = () => { const a = document.activeElement; return !!a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  var touched = false;   // modulo della pagina già toccato e non ancora salvato
+  app.addEventListener("input", e => { if (e.target.closest("form")) touched = true; });
+  const editing = () => { const a = document.activeElement; return touched || !!a && app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
   app.addEventListener("focusout", () => setTimeout(() => { if (pendingRender && sheet.hidden && !editing()) { pendingRender = false; render(true); } }, 0));
   const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return (h >>> 0).toString(36) + str.length.toString(36); };
   function onLocalChange(k) {
@@ -2842,8 +3235,17 @@
         for (const n of Object.keys(meta)) if (!(n in cur)) changes.push({ k: await codec.keyFor(n), v: null, t: now, d: true });
       }
       const since = cfg.full ? 0 : cfg.seq || 0;
-      const data = await postSync(cfg.url, { key: codec.space, since, changes });
-      if (!data || data.error || !Array.isArray(data.rec)) throw new Error((data && data.error) || "risposta non valida dal servizio");
+      // Il servizio accetta al massimo 2000 modifiche per volta: si mandano a blocchi
+      let data, rest = changes;
+      const got = new Map();
+      do {
+        data = await postSync(cfg.url, { key: codec.space, since, changes: rest.slice(0, 1000) });
+        if (!data || data.error || !Array.isArray(data.rec)) throw new Error((data && data.error) || "risposta non valida dal servizio");
+        data.rec.forEach(r => got.set(r.k, r)); rest = rest.slice(1000);
+      } while (rest.length);
+      data.rec = [...got.values()];
+      // Le cancellazioni arrivano con il solo nome cifrato: dopo un riavvio dell'app i nomi vanno ricalcolati, altrimenti si perdono
+      if (data.rec.some(r => r.d && !codec.nameFor(r.k))) for (const n of Object.keys(cur)) await codec.keyFor(n);
       // Lo spazio sul servizio è stato ricreato (id diverso) o ha meno modifiche di quelle già viste: si riallinea tutto
       // Se nel frattempo la condivisione è stata tolta o cambiata su questo telefono, la risposta non vale più
       const stillSame = () => { const live = raw.get("sync", null); return !!live && (live.secret || live.key) === (cfg.secret || cfg.key); };
@@ -2937,7 +3339,9 @@
   }
   function randomKey() { const a = new Uint8Array(24); crypto.getRandomValues(a); return bytesToB64u(a); }
   // Crea un nuovo spazio cifrato sul servizio indicato e carica i dati di questo telefono
+  const allPhotoIds = () => kids.flatMap(k => (raw.get("k." + k.id + ".diary", []) || []).filter(x => x && !x.del).flatMap(x => x.photos || []).concat(k.photo || []));
   async function startSpace(url) {
+    raw.set("photoQueue", allPhotoIds()); raw.del("photoShare"); raw.del("lastBackup");   // in uno spazio nuovo vanno caricate anche le foto di prima
     raw.set("sync", { v: 2, url, secret: randomKey(), seq: 0, meta: {}, last: 0, err: "" });
     const ok = await syncWithRetry();
     if (!ok) { clearTimeout(retryTimer); raw.del("sync"); }
@@ -3016,9 +3420,9 @@
   }
   function openSyncJoin(prefill) {
     openSheet(`<h2>👨‍👩‍👧 Unisciti alla famiglia</h2>
-      <p class="small">Incolla il codice che hai ricevuto (inizia con <b>PP1-</b>), oppure tutto il messaggio di invito.</p>
+      <p class="small">Incolla il codice che hai ricevuto (inizia con <b>PP</b>), oppure tutto il messaggio di invito.</p>
       <form id="syncJoinForm">
-        <label class="field"><span>Codice di invito</span><textarea name="code" required autocapitalize="off" autocorrect="off" placeholder="PP1-…">${esc(prefill || "")}</textarea></label>
+        <label class="field"><span>Codice di invito</span><textarea name="code" required autocapitalize="off" autocorrect="off" placeholder="PP2-…">${esc(prefill || "")}</textarea></label>
         ${kids.length ? `<p class="small" style="color:var(--danger)">Attenzione: i dati già presenti su questo telefono verranno sostituiti da quelli condivisi.</p>` : ""}
         <div class="btn-row"><button class="btn" type="submit" style="flex:1">Unisciti</button><button class="btn ghost" type="button" data-act="close">Annulla</button></div>
       </form>`);
@@ -3059,13 +3463,13 @@
       if (!res || !Array.isArray(res.rec)) throw new Error((res && res.error) || "copia non disponibile");
       const cur = flatten(), meta = Object.assign({}, c.meta || {});
       let n = 0;
-      for (const r of res.rec) { if (r.d) continue; const o = await codec.decode(r); if (o) { cur[o.n] = o.v; delete meta[o.n]; n++; } }
+      for (const r of res.rec) { if (r.d) continue; const o = await codec.decode(r); if (o && JSON.stringify(cur[o.n]) !== JSON.stringify(o.v)) { cur[o.n] = o.v; delete meta[o.n]; n++; } }
       unflatten(cur);
       if (!raw.get("sync", null)) return;
       raw.set("sync", Object.assign({}, raw.get("sync", null), { meta }));
       if (sheetShows("backups")) closeSheet();
       if (sheet.hidden) render(true); else pendingRender = true;
-      toast("Ripristinati " + n + " elementi ✅");
+      toast(n ? "Ripristinati " + plural(n, "elemento", "elementi") + " ✅" : "I dati sono già uguali a quella copia ✅");
       syncNow(false);
     } catch (e) { toast("Ripristino non riuscito: " + (e.message || e)); }
   }
@@ -3073,8 +3477,8 @@
   // Membri in sola lettura (nonni): l'app non permette modifiche e non invia nulla
   const isRO = () => { const c = raw.get("sync", null); return !!(c && c.ro); };
   const RO_BLOCK = new Set(["log-add", "log-del", "sleep-start", "sleep-stop", "food", "food-again", "food-del", "g-add", "g-del", "ap-add", "ap-del", "ready", "done", "fav",
-    "kid-add", "kid-del", "ms-toggle", "plan-slot", "plan-auto", "plan-clear", "shop-add-plan", "shop-toggle", "shop-del", "shop-clear", "rem-add", "rem-done", "rem-del", "ev-add", "ev-del", "home-open", "sync-newfamily", "sync-encrypt", "backup-restore",
-    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "set-meals", "vid-del", "vid-add"]);
+    "kid-add", "kid-del", "set-sex", "ms-toggle", "plan-slot", "plan-auto", "plan-clear", "shop-add-plan", "shop-toggle", "shop-del", "shop-clear", "rem-add", "rem-done", "rem-del", "ev-add", "ev-del", "home-open", "sync-newfamily", "sync-encrypt", "backup-restore",
+    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add"]);
   // Chi usa questo telefono: compare sulle voci del diario e della spesa
   const me = () => String(raw.get("me", "") || "");
   // Modifiche fatte qui e non ancora arrivate al servizio (per l'indicatore in alto)
@@ -3136,12 +3540,13 @@
   }
 
   function openInvite(ro) {
+    ro = ro || isRO();   // chi è in sola lettura può invitare solo in sola lettura
     const code = inviteCode(ro ? Object.assign({}, raw.get("sync", null), { ro: true }) : null);
     const link = location.origin + location.pathname + "#/unisciti/" + code;
     const text = "Ti invito a seguire " + (kids.length === 1 && kids[0].name ? kids[0].name : "i nostri bimbi") + " con me su Piccoli Passi 🌱\n\n1) Apri l'app: " + location.origin + location.pathname +
       "\n2) Su iPhone aggiungila alla schermata Home e aprila da lì\n3) Tocca «Ho un codice di invito» e incolla questo codice:\n\n" + code + "\n\nOppure, se apri l'app nel browser, usa direttamente questo link: " + link;
     openSheet(`<h2>📨 Invita qualcuno</h2>
-      <div class="segmented"><button class="${ro ? "" : "on"}" data-act="sync-invite">✏️ Può modificare</button><button class="${ro ? "on" : ""}" data-act="sync-invite-ro">👀 Solo lettura</button></div>
+      ${isRO() ? "" : `<div class="segmented"><button class="${ro ? "" : "on"}" data-act="sync-invite">✏️ Può modificare</button><button class="${ro ? "on" : ""}" data-act="sync-invite-ro">👀 Solo lettura</button></div>`}
       <p class="small">${ro ? "Per i nonni o la babysitter: chi lo riceve <b>vede</b> diario, foto, crescita e agenda, ma <b>non può cambiare niente</b>. L'app lo rispetta su quel telefono; il codice resta comunque riservato alla famiglia." : "Per il partner: chi lo riceve vedrà e potrà modificare tutti i dati della famiglia."} Mandalo per esempio su WhatsApp.</p>
       <textarea readonly class="invite-box" id="inviteText">${esc(text)}</textarea>
       <div class="btn-row">${navigator.share ? `<button class="btn" data-act="sync-share" style="flex:1">📤 Condividi</button>` : ""}<button class="btn ghost" data-act="sync-copy-invite" style="flex:1">📋 Copia</button></div>
@@ -3177,6 +3582,26 @@
     const inv = parseInvite(code);
     if (!inv) { toast("Codice di invito non valido"); return; }
     if (kids.length && !confirm("Sostituire i dati di questo telefono con quelli condivisi dalla famiglia?")) return;
+    // Prima di togliere i dati di questo telefono si controlla che il servizio risponda
+    if (kids.length) {
+      toast("Controllo il collegamento…");
+      let probe = null;
+      for (let i = 0; i < 3 && !probe; i++) {
+        if (i) await new Promise(r => setTimeout(r, 1500 * i));
+        try { const c = await getCodec(inv), r = await postSync(inv.url, { key: c.space, since: 0, changes: [] }); if (r && Array.isArray(r.rec)) probe = r; } catch (e) { /* riprovo */ }
+      }
+      if (!probe) { toast("Il servizio non risponde: i tuoi dati sono ancora qui, riprova tra poco"); return; }
+      if (!probe.rec.length && !inv.ro) {
+        // spazio ancora vuoto: non c'è niente da scaricare, si caricano i dati di questo telefono
+        raw.set("photoQueue", allPhotoIds()); raw.del("photoShare"); raw.del("lastBackup");
+        raw.set("sync", Object.assign({}, inv, { seq: 0, meta: {}, last: 0, err: "" }));
+        closeSheet();
+        const ok0 = await syncWithRetry();
+        location.hash = "#/oggi"; render(false);
+        toast(ok0 ? "Collegato! Lo spazio era vuoto: ho caricato i tuoi dati ✅" : "Il servizio non risponde ancora: riprovo da solo");
+        return;
+      }
+    }
     applyingRemote = true;
     try { Object.keys(localStorage).filter(k => /^pp\.(k\.|kids$|favs$|myEvents$|videos$|contacts$|home$|shop$|photoQueue$)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
     applyingRemote = false;
@@ -3246,7 +3671,7 @@
       }
       const a = window.aslFor ? aslFor(h) : null;
       if (a && a.certain && !a.site) upd.aslSite = await findAslSite(a.name) || "";
-      if (homeOf() && homeOf().name === h.name) { home = Object.assign({}, home, upd); S.set("home", home); if (sheet.hidden) render(true); }
+      if (homeOf() && homeOf().name === h.name) { home = Object.assign({}, home, upd); S.set("home", home); if (sheet.hidden && !editing()) render(true); }
     } catch (e) { /* senza connessione si riprova la prossima volta */ }
     finally { enriching = false; }
   }
@@ -3335,7 +3760,7 @@
         <h2>ℹ️ Informazioni</h2>
         <button class="btn ghost small" data-act="tour" data-i="0" style="margin-bottom:10px">📘 Rivedi la guida all'app</button>
         <p class="small">Piccoli Passi raccoglie indicazioni basate sulle raccomandazioni di OMS, Ministero della Salute, Società Italiana di Pediatria, ESPGHAN e del programma Nati per Leggere. <b>Non sostituisce il parere del pediatra</b>: per ogni dubbio sulla salute o sull'alimentazione del tuo bambino, rivolgiti a lui.</p>
-        <p class="small"><b>In emergenza chiama il 112.</b></p>
+        <p class="small"><b>In emergenza chiama il 118.</b></p>
         <p class="small muted">Versione ${VERSION}</p>
         <button class="btn danger small" data-act="reset">🗑️ Cancella tutti i dati</button>
       </div>`;
@@ -3358,6 +3783,7 @@
       case "kid-del":
         if (kids.length > 1 && confirm("Eliminare il profilo di " + (settings.name || "questo bimbo") + " con diario, crescita e agenda? Non si può annullare.")) {
           const id = activeKid;
+          diaryAll().flatMap(x => x.photos || []).concat(settings.photo || []).forEach(dropPhoto);
           KID_KEYS.forEach(k => raw.del("k." + id + "." + k));
           kids = kids.filter(k => k.id !== id); raw.set("kids", kids);
           switchKid(kids[0].id); toast("Profilo eliminato"); location.hash = "#/oggi"; render(false);
@@ -3390,24 +3816,46 @@
       case "tour-end": raw.set("onboarded", true); closeSheet(); break;
       case "week-move": ui.wStart = iso(addDays(weekStart(), Number(t.dataset.d))); render(true); break;
       case "plan-slot": openPlanSlot(t.dataset.d, t.dataset.m); break;
-      case "plan-set": setPlan(t.dataset.d, t.dataset.m, t.dataset.id); closeSheet(); render(true); break;
+      case "plan-open": openSlotMenu(t.dataset.d, t.dataset.m); break;
+      case "plan-set": {
+        const { d, m, id } = t.dataset, res = setPlan(d, m, id);
+        if (parseRoute().view !== "settimana") ui.wStart = iso(mondayOf(parseISO(d)));
+        closeSheet(); render(true);
+        if (!id) toast(res.lost ? "Pasto libero. La seconda dose va mangiata in un altro pasto" : "Pasto lasciato libero");
+        else if (res.second) toast("Cucini 2 dosi " + whenTxt(d, m) + ": la seconda è " + whenTxt(res.second.d, res.second.m) + " 🥡");
+        else if (batch() === 2 && canKeep(recipeById(id))) toast("Aggiunta " + whenTxt(d, m) + ". La seconda dose non ha posto entro il giorno dopo: tocca un pasto per metterla");
+        else toast("Aggiunta " + whenTxt(d, m) + " ✅");
+        break;
+      }
+      case "plan-left": setLeft(t.dataset.d, t.dataset.m, t.dataset.src); closeSheet(); render(true); toast("Seconda dose spostata qui 🥡"); break;
+      case "plan-one": setDoses(t.dataset.d, t.dataset.m, false); closeSheet(); render(true); toast("Una dose sola: il posto della seconda è libero"); break;
+      case "plan-two": { const sec = setDoses(t.dataset.d, t.dataset.m, true); closeSheet(); render(true); toast(sec ? "La seconda dose è " + whenTxt(sec.d, sec.m) + " 🥡" : "Nessun pasto libero entro il giorno dopo: scegli tu dove metterla"); break; }
+      case "plan-eat": {
+        const { d, m } = t.dataset, r = recipeById(slotOf(d, m));
+        if (r) openLog("pasto", d, null, { foods: recipeNeeds(r, new Set(Object.keys(foods).filter(id => foods[id]))).ids, rec: r.id, slot: m, time: d === iso(today0()) ? nowHM() : { pranzo: "12:30", merenda: "16:00", cena: "19:00" }[m] });
+        break;
+      }
+      case "plan-opts": openPlanOpts(); break;
+      case "plan-opt": {
+        const k = t.dataset.k, v = Number(t.dataset.v);
+        settings = Object.assign({}, settings, { [k]: k === "snack" ? !!v : v || undefined }); S.set("settings", settings);
+        if (weekDays(weekStart()).some(d => (plan[d] || {}).auto)) autoPlan();
+        openPlanOpts(); render(true); break;
+      }
+      case "menu-pdf": openMenuPdf(); break;
+      case "pdf-opt": ui.pdf[t.dataset.k] = !ui.pdf[t.dataset.k]; openMenuPdf(); break;
+      case "pdf-menu": await sendFile(menuPdf(ui.pdf || {}), "menu-" + iso(weekStart()) + ".pdf", "application/pdf", t.dataset.v === "share"); closeSheet(); break;
       case "plan-auto": {
         const res = autoPlan();
-        const fr = res.fresh.length ? " · " + (res.fresh.length === 1 ? "1 cibo nuovo, segnato" : res.fresh.length + " cibi nuovi, segnati") + " con ✨" : "";
-        toast(res.n ? (res.moved ? "Le pappe partono " + fmt(parseISO(res.from), { weekday: "long", day: "numeric", month: "long" }) + ", ai 6 mesi. " : "") + "Proposte " + plural(res.n, "pappa", "pappe") + " ✨" + fr
+        const fr = res.fresh.length ? ", " + (res.fresh.length === 1 ? "1 cibo nuovo (✨)" : res.fresh.length + " cibi nuovi (✨)") : "";
+        toast(res.n ? (res.moved ? "Le pappe partono " + fmt(parseISO(res.from), { weekday: "long", day: "numeric", month: "long" }) + ", ai 6 mesi. " : "") + "Proposte " + plural(res.n, "pappa", "pappe") + (batch() === 2 ? " cucinando " + plural(res.cooked, "volta", "volte") : "") + fr
           : res.empty ? "Nessuna ricetta adatta ai cibi provati: segna nel diario i cibi che ha già assaggiato" : "La settimana è già piena: tocca una pappa per cambiarla");
         render(true); break;
       }
-      case "set-meals": {
-        settings.meals = Number(t.dataset.v) || undefined; S.set("settings", settings);
-        const st = weekStart();
-        if (Array.from({ length: 7 }, (_, i) => plan[iso(addDays(st, i))]).some(p => p && p.auto)) autoPlan();
-        render(true); break;
-      }
-      case "plan-clear": if (confirm("Svuotare il piano di questa settimana?")) { const st = weekStart(); for (let k = 0; k < 7; k++) { const d = iso(addDays(st, k)); if (plan[d]) plan[d] = { pranzo: null, cena: null }; } S.set("plan", plan); render(true); } break;
+      case "plan-clear": if (confirm("Svuotare il piano di questa settimana?")) { const st = weekStart(); weekDays(st).forEach(d => { if (plan[d]) { MEAL_KEYS.forEach(m => clearSlot(d, m)); plan[d] = { pranzo: null, cena: null }; } }); S.set("plan", plan); render(true); } break;
       case "plan-recipe": {
         const r = recipeById(t.dataset.id), days = Array.from({ length: 7 }, (_, i) => addDays(today0(), i));
-        if (r) openSheet(`<h2>🗓️ ${esc(r.t)}</h2><p class="small muted">Quando la prepari?</p><div class="card" style="padding:0;overflow:hidden">${days.map(d => MEALS.map(([m, l]) => `<button class="food" data-act="plan-set" data-d="${iso(d)}" data-m="${m}" data-id="${r.id}"><span class="st">${l.split(" ")[0]}</span><span class="grow">${fmt(d, { weekday: "long", day: "numeric", month: "short" })} · ${l.split(" ")[1]}${(plan[iso(d)] || {})[m] ? `<br><span class="small muted">al posto di: ${esc((recipeById(plan[iso(d)][m]) || {}).t || "")}</span>` : ""}</span></button>`).join("")).join("")}</div><button class="btn ghost block" data-act="close" style="margin-top:10px">Chiudi</button>`);
+        if (r) openSheet(`<h2>🗓️ ${esc(r.t)}</h2><p class="small muted">Quando la prepari?</p><div class="card" style="padding:0;overflow:hidden">${days.map(d => MEALS.filter(([m]) => (m === "merenda") === ["merenda", "colazione"].includes(r.cat)).map(([m, l]) => `<button class="food" data-act="plan-set" data-d="${iso(d)}" data-m="${m}" data-id="${r.id}"><span class="st">${l.split(" ")[0]}</span><span class="grow">${fmt(d, { weekday: "long", day: "numeric", month: "short" })} · ${l.split(" ")[1]}${(plan[iso(d)] || {})[m] ? `<br><span class="small muted">al posto di: ${esc((recipeById(plan[iso(d)][m]) || {}).t || "")}</span>` : ""}</span></button>`).join("")).join("")}</div><button class="btn ghost block" data-act="close" style="margin-top:10px">Chiudi</button>`);
         break;
       }
       case "shop-add-plan": { const n = planIngredientsToShop(); toast(n ? plural(n, "ingrediente aggiunto", "ingredienti aggiunti") + " alla spesa 🛒" : "Niente da aggiungere: pianifica qualche pappa o sono già in lista"); if (n && !/spesa/.test(location.hash)) location.hash = "#/spesa"; else render(true); break; }
@@ -3423,7 +3871,7 @@
       case "notif-on": if ("Notification" in window) Notification.requestPermission().then(() => { render(true); checkNotify(); }); break;
       case "backup-restore": restoreBackup(t.dataset.d); break;
       case "net-chip": if (!navigator.onLine) toast("📴 Sei senza connessione: quello che segni resta sul telefono e parte da solo quando torni online"); else { location.hash = "#/impostazioni"; syncNow(true); } break;
-      case "cal-day": ui.dSel = t.dataset.d; ui.dMon = t.dataset.d.slice(0, 7) + "-01"; ui.dTab = "cal"; if (!/diario/.test(location.hash)) location.hash = "#/diario"; else render(true); break;
+      case "cal-day": ui.dSel = t.dataset.d === iso(today0()) ? null : t.dataset.d; ui.dMon = t.dataset.d.slice(0, 7) + "-01"; ui.dTab = "cal"; if (!/diario/.test(location.hash)) location.hash = "#/diario"; else render(true); break;
       case "cal-mon": { const m0 = parseISO(ui.dMon || (ui.dSel || iso(today0())).slice(0, 7) + "-01"); ui.dMon = iso(new Date(m0.getFullYear(), m0.getMonth() + Number(t.dataset.d), 1)); render(true); break; }
       case "log-add": openLog(t.dataset.type, t.dataset.d || iso(today0())); break;
       case "log-edit": openLog(null, null, t.dataset.id); break;
@@ -3449,6 +3897,7 @@
       }
       case "sleep-stop": {
         const x = diary.find(v => v.id === t.dataset.id);
+        if (x && (Date.now() - parseISO(x.date) - toMin(x.time) * 6e4) / 36e5 > 14) { toast("È passato molto tempo: segna a che ora si è svegliato"); openLog(null, null, x.id); break; }
         if (x) { x.end = nowHM(); x.endDate = iso(today0()); S.set("diary", diary); toast("Nanna di " + durTxt(sleepMin(x)) + " ✅"); }
         render(true); break;
       }
@@ -3524,7 +3973,7 @@
         const v = Math.max(1, Math.min(99, Number(inp.value) + Number(t.dataset.d)));
         inp.value = v; sheet.querySelector("#cnt").textContent = v; break;
       }
-      case "food-del": delete foods[t.dataset.id]; S.set("foods", foods); closeSheet(); render(true); break;
+      case "food-del": if (!confirm("Togliere questo cibo da quelli provati? Si perdono date e note.")) break; delete foods[t.dataset.id]; S.set("foods", foods); closeSheet(); render(true); break;
       case "close": closeSheet(); break;
       case "back": goBack(); break;
       case "cook-mode":
@@ -3544,6 +3993,7 @@
         if (r && navigator.share) navigator.share({ title: r.t, text: recipeText(r) }).catch(() => { /* annullato */ });
         break;
       }
+      case "r-dose": ui.rDose = { id: t.dataset.id, n: Number(t.dataset.v) }; render(true); break;
       case "cook": openCook(t.dataset.id); break;
       case "cook-close": closeCook(); break;
       case "cook-next": if (cook) { cook.i = Math.min(cook.steps.length, cook.i + 1); drawCook(); } break;
@@ -3581,6 +4031,7 @@
         if (confirm("Vuoi davvero cancellare tutti i dati (diario, preferiti, eventi)?")) {
           try { Object.keys(localStorage).filter(k => k.startsWith("pp.")).forEach(k => localStorage.removeItem(k)); } catch (err) { /* ignore */ }
           clearTimeout(syncTimer); clearTimeout(retryTimer);
+          PhotoDB.clear().catch(() => { /* foto non disponibili */ });
           kids = []; raw.set("kids", kids); switchKid(null);
           favs = {}; myEvents = []; contacts = {}; videos = {}; home = null; shop = []; evKm = 50; theme = "auto"; applyTheme();
           location.hash = "#/oggi"; render(false);
@@ -3616,16 +4067,24 @@
       }).catch(() => toast("Non riesco a leggere questa foto")).finally(() => { resizing--; }); });
       return;
     }
+    if (e.target.dataset && e.target.dataset.h) {
+      if (isRO()) { toast("👀 Sei in sola lettura: puoi guardare tutto, ma non modificare"); render(true); return; }
+      if (e.target.value && health[e.target.dataset.h]) { health[e.target.dataset.h] = e.target.value; S.set("health", health); toast("Data aggiornata ✅"); }
+      return;
+    }
     if (e.target.dataset && e.target.dataset.act === "kid-photo" && e.target.files[0]) {
-      const file = e.target.files[0];
+      const file = e.target.files[0], kid = activeKid;
       e.target.value = "";
       if (isRO()) { toast("👀 Sei in sola lettura: puoi guardare tutto, ma non modificare"); return; }
       toast("Preparo la foto…");
       resizeImage(file, 1440).then(blob => {
-        const pid = "kid" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), old = settings.photo;
+        const pid = "kid" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         return PhotoDB.set("d:" + pid, blob).then(() => {
-          if (old) dropPhoto(old);
-          settings = Object.assign({}, settings, { photo: pid }); S.set("settings", settings);
+          // il bimbo scelto quando si è presa la foto, anche se nel frattempo si è cambiato profilo
+          const i = kids.findIndex(k => k.id === kid);
+          if (i < 0) return;
+          if (kids[i].photo) dropPhoto(kids[i].photo);
+          kids[i] = Object.assign({}, kids[i], { photo: pid }); raw.set("kids", kids); loadKid();
           // con la condivisione attiva la foto parte cifrata, come quelle del diario
           raw.set("photoQueue", (raw.get("photoQueue", []) || []).concat(pid)); uploadPhotos();
           toast("Foto salvata 📷"); render(true);
@@ -3662,7 +4121,10 @@
           kids = newKids; raw.set("kids", kids);
           newKids.forEach(k => KID_KEYS.forEach(key => { const v = (kidData[k.id] || {})[key]; if (v != null) raw.set("k." + k.id + "." + key, v); }));
           SHARED_KEYS.forEach(k => { if (data[k] != null) raw.set(k, data[k]); });
-          Object.keys(data.photos || {}).forEach(pid => PhotoDB.set("d:" + pid, new Blob([b64uToBytes(data.photos[pid])], { type: "image/jpeg" })).catch(() => { /* spazio pieno */ }));
+          const phs = Object.keys(data.photos || {});
+          Promise.all(phs.map(pid => PhotoDB.set("d:" + pid, new Blob([b64uToBytes(data.photos[pid])], { type: "image/jpeg" })).catch(() => { /* spazio pieno */ }))).then(() => {
+            if (phs.length) { raw.set("photoQueue", [...new Set((raw.get("photoQueue", []) || []).concat(phs))]); uploadPhotos(); render(true); }
+          });
           switchKid(kids.some(k => k.id === data.activeKid) ? data.activeKid : (kids[0] || {}).id || null);
           favs = raw.get("favs", {}); myEvents = raw.get("myEvents", []); contacts = raw.get("contacts", {}); videos = raw.get("videos", {}); shop = raw.get("shop", []); home = raw.get("home", null);
           evKm = raw.get("evKm", 50); theme = raw.get("theme", "auto"); applyTheme();
@@ -3722,7 +4184,7 @@
       activeKid = null;
       S.set("settings", { name: String(fd.get("name") || "").trim(), birth: fd.get("birth"), sex: fd.get("sex") || "m" });
       switchKid(activeKid);
-      closeSheet(); toast("Benvenuto " + settings.name + "! 🎉"); location.hash = "#/oggi"; render(false);
+      closeSheet(); toast((settings.sex === "f" ? "Benvenuta " : "Benvenuto ") + settings.name + "! 🎉"); location.hash = "#/oggi"; render(false);
     } else if (f.id === "foodForm") {
       const prev = foods[f.dataset.id];
       const date = fd.get("date");
@@ -3735,12 +4197,15 @@
     } else if (f.id === "growthForm") {
       const n = k => { const v = parseFloat(String(fd.get(k) || "").replace(",", ".")); return v > 0 ? v : null; };
       const g = { id: f.dataset.id || "g" + Date.now(), date: fd.get("date"), w: n("w"), l: n("l"), h: n("h") };
-      if (g.w && g.w > 30) g.w = g.w / 1000; // scritto in grammi
+      if (g.w && g.w >= 1000) g.w = g.w / 1000; // scritto in grammi
+      const odd = [[g.w, 1, 40, "il peso (in kg, ad esempio 7,45)"], [g.l, 35, 130, "la lunghezza (in cm, ad esempio 66,5)"], [g.h, 25, 60, "la circonferenza della testa (in cm, ad esempio 43)"]].find(([v, a0, b0]) => v && (v < a0 || v > b0));
+      if (odd) { toast("Controlla " + odd[3]); return; }
       if (!g.w && !g.l && !g.h) { toast("Inserisci almeno una misura"); return; }
       growth = growth.filter(x => x.id !== g.id).concat(g); S.set("growth", growth); closeSheet(); toast("Misurazione salvata 📏"); render(true);
     } else if (f.id === "shopForm") {
       const v = String(fd.get("t") || "").trim();
-      if (v && addShop(v)) { S.set("shop", shop); render(true); setTimeout(() => { const i = app.querySelector("#shopForm input"); if (i) i.focus(); }, 50); } else toast("È già in lista");
+      if (!v) return;
+      if (addShop(v)) { S.set("shop", shop); render(true); setTimeout(() => { const i = app.querySelector("#shopForm input"); if (i) i.focus(); }, 50); } else toast("È già in lista");
     } else if (f.id === "remForm") {
       const r = saveRem(f, fd); render(true);
       // il file per il calendario va aperto con un tocco (i telefoni bloccano gli scaricamenti automatici)
@@ -3764,6 +4229,7 @@
       S.set("contacts", contacts); toast("Numeri salvati ✅"); render(true);
     } else if (f.id === "evForm") {
       const link = String(fd.get("link") || "").trim();
+      if (fd.get("start") < iso(today0())) { toast("Questa data è già passata: controlla giorno e anno"); return; }
       myEvents.push({
         id: "mio-" + Date.now(), t: String(fd.get("t")).trim(), start: fd.get("start"), end: "", time: String(fd.get("time") || "").trim(),
         place: String(fd.get("place") || "").trim(), town: "", km: "", desc: String(fd.get("desc") || "").trim(),
@@ -3773,17 +4239,28 @@
     }
   });
 
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) closeSheet(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !sheet.hidden) leaveSheet();
+    if (e.key === "Enter" && e.target.id === "lgFoodQ") e.preventDefault();   // «Invio» nella ricerca non deve salvare la pappa
+  });
 
   /* ---------------- Avvio ---------------- */
   function handleInviteLink() {
     const m = location.hash.match(/^#\/unisciti\/(.+)$/);
     if (!m) return false;
     history.replaceState(null, "", "#/oggi");
-    setTimeout(() => openSyncJoin(decodeURIComponent(m[1])), 300);
+    setTimeout(() => openSyncJoin(safeDecode(m[1])), 300);
     return true;
   }
   window.addEventListener("hashchange", handleInviteLink);
+  // Un'altra copia dell'app (icona e scheda del browser) ha salvato qualcosa: si rilegge, altrimenti si sovrascriverebbe
+  let otherTimer = null;
+  window.addEventListener("storage", e => {
+    if (e.key && !/^pp\.(k\.|kids$|favs$|myEvents$|videos$|contacts$|home$|shop$|checks$)/.test(e.key)) return;
+    kids = raw.get("kids", []) || [];
+    if (!kids.some(k => k.id === activeKid)) activeKid = kids.length ? kids[0].id : null;
+    loadKid(); loadShared();
+    clearTimeout(otherTimer); otherTimer = setTimeout(() => { if (sheet.hidden && !editing()) render(true); else pendingRender = true; }, 200);
+  });
   if (!location.hash) history.replaceState(null, "", "#/oggi");
   handleInviteLink();
   render(false);
@@ -3796,8 +4273,11 @@
   // Aggiorna la pagina "Oggi" se l'app resta aperta a cavallo della mezzanotte
   let lastDay = dayN();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && dayN() !== lastDay) { lastDay = dayN(); render(true); }
+    if (document.visibilityState === "visible" && dayN() !== lastDay) newDay();
   });
+  // app lasciata aperta di notte: a mezzanotte il giorno cambia da solo (senza interrompere chi sta scrivendo)
+  const newDay = () => { lastDay = dayN(); ui.dSel = ui.dMon = null; if (sheet.hidden && !editing()) render(true); else pendingRender = true; };
+  setInterval(() => { if (dayN() !== lastDay && document.visibilityState === "visible") newDay(); }, 20000);
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {

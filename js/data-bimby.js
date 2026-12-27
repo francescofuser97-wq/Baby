@@ -5,7 +5,7 @@
    Bimby® e Thermomix® sono marchi di Vorwerk: Piccoli Passi non è collegata a Vorwerk. */
 window.BIMBY_NOTES = [
   "Per la cottura a vapore metti 500 g d'acqua nel boccale e inserisci il cestello.",
-  "Le porzioni da bebè sono piccole: con il Bimby conviene preparare 3-4 porzioni e congelarle, perché pochissimo cibo si frulla male.",
+  "Le porzioni da bebè sono piccole e pochissimo cibo si frulla male: prepara almeno due dosi, una per oggi e una per domani; quello che avanza va in freezer.",
   "Il boccale resta caldo: lascia sempre intiepidire prima di servire. I tempi sono indicativi, controlla la cottura."
 ];
 window.BIMBY = {
