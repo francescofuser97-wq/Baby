@@ -38,10 +38,20 @@ const save = async (p, act) => { const [d] = await Promise.all([p.waitForEvent("
   await p.go("strumenti/liste"); T.is("avanzamento", await p.innerText("#app"), /Casa sicura[\s\S]*1\/\d\d/);
 
   await p.go("strumenti/rumore");
+  await p.evaluate(() => { const f = URL.createObjectURL; window.__wav = []; URL.createObjectURL = b => { window.__wav.push(b); return f.call(URL, b); }; });
   for (const k of ["bianco", "marrone", "onde", "cuore"]) {
     await p.click(`[data-act=noise-play][data-k=${k}]`); await p.waitForTimeout(250);
     T.is("suono " + k + " in funzione", await p.locator("[data-noise-left]").count(), 1);
   }
+  // un solo file lungo quanto il timer, senza stacchi dove i pezzi si toccano
+  const wav = await p.evaluate(async () => Promise.all(window.__wav.map(async (b, n) => {
+    const h = new DataView(await b.slice(0, 44).arrayBuffer()), sr = h.getUint32(24, true), step = sr * (n === 3 ? 8 : 16) * 2;
+    const y = new Int16Array(await b.slice(44 + step - sr, 44 + step + sr).arrayBuffer()), rms = (a, z) => Math.sqrt(y.slice(a, z).reduce((s, v) => s + v * v, 0) / (z - a)), m = y.length / 2;
+    let top = 0; for (let i = 1; i < y.length; i++) if (i !== m) top = Math.max(top, Math.abs(y[i] - y[i - 1]));
+    return { min: (b.size - 44) / 2 / sr / 60 >= 30, head: h.getUint32(40, true) === b.size - 44, jump: Math.abs(y[m] - y[m - 1]) <= top, level: n > 1 || Math.abs(rms(m - 2000, m) / rms(m, m + 2000) - 1) < 0.5 };
+  })));
+  T.is("i suoni durano quanto il timer e non hanno stacchi", wav, Array(4).fill({ min: true, head: true, jump: true, level: true }));
+  await p.click("[data-act=noise-timer][data-v='60']"); T.is("timer più lungo: il file si allunga", await p.evaluate(() => (window.__wav.slice(-1)[0].size - 44) / 2 / 22050 / 60 >= 60), true);
   await p.go("oggi"); T.is("il suono si ferma anche da Oggi", await p.locator("[data-act=noise-stop]").count(), 1);
   await p.tap("[data-act=noise-stop]"); T.is("fermato", await p.locator("[data-act=noise-stop]").count(), 0);
 

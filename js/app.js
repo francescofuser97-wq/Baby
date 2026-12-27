@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "6.2.0";
+  const VERSION = "6.2.1";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -3713,7 +3713,9 @@
   /* --- Rumore bianco: suoni creati sul telefono, funzionano senza connessione --- */
   const NOISES = { bianco: ["🌫️", "Rumore bianco", "Come un ventilatore o il phon"], marrone: ["🌧️", "Rumore profondo", "Più cupo, come una pioggia lontana"], onde: ["🌊", "Onde del mare", "Va e viene, lento"], cuore: ["💗", "Battito del cuore", "Come nella pancia"] };
   let noise = null, noiseMin = 30;
-  function noiseWav(kind) {
+  /* Un file corto ripetuto con «loop» fa una pausa a ogni giro (su iPhone anche di un secondo). Per questo il file dura quanto il timer:
+     lo stesso pezzo è messo in fila tante volte, e fine e inizio combaciano. Il pezzo sta in memoria una volta sola. */
+  function noiseWav(kind, mins) {
     const sr = 22050, sec = kind === "cuore" ? 8 : 16, len = sr * sec, fade = sr, x = new Float32Array(len + fade);
     if (kind === "cuore") {
       const beat = (t0, f, a) => { for (let i = 0; i < sr * 0.16; i++) { const j = Math.floor(t0 * sr) + i; if (j < len) x[j] += a * Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (sr * 0.045)) * Math.min(1, i / 90); } };
@@ -3729,16 +3731,18 @@
       for (let i = 0; i < fade; i++) { const a = i / fade; x[i] = x[i] * Math.sqrt(a) + x[len + i] * Math.sqrt(1 - a); }   // inizio e fine combaciano: non si sente lo stacco
     }
     let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(x[i]));
-    const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-    str(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, len * 2, true);
-    for (let i = 0; i < len; i++) v.setInt16(44 + i * 2, x[i] / peak * 0.6 * 32767, true);
-    return new Blob([buf], { type: "audio/wav" });
+    const times = Math.ceil(mins * 60 / sec), size = len * 2 * times, buf = new ArrayBuffer(44), v = new DataView(buf), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, "RIFF"); v.setUint32(4, 36 + size, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, size, true);
+    const pcm = new DataView(new ArrayBuffer(len * 2));
+    for (let i = 0; i < len; i++) pcm.setInt16(i * 2, x[i] / peak * 0.6 * 32767, true);
+    const piece = new Blob([pcm.buffer]);
+    return new Blob([buf].concat(Array(times).fill(piece)), { type: "audio/wav" });
   }
   function noisePlay(kind) {
     noiseStop();
-    const url = URL.createObjectURL(noiseWav(kind)), a = new Audio(url);
-    a.loop = true;
-    noise = { a, url, kind, end: noiseMin ? Date.now() + noiseMin * 6e4 : 0, iv: setInterval(noiseTick, 1000) };
+    const mins = noiseMin ? noiseMin + 1 : 60, url = URL.createObjectURL(noiseWav(kind, mins)), a = new Audio(url);
+    a.loop = true;                                                   // serve solo con «Mai»: riparte una volta all'ora
+    noise = { a, url, kind, mins, end: noiseMin ? Date.now() + noiseMin * 6e4 : 0, iv: setInterval(noiseTick, 1000) };
     a.addEventListener("timeupdate", noiseTick);
     a.addEventListener("pause", () => { if (noise && noise.a === a) { noiseStop(); noiseRedraw(); } });   // fermato dallo schermo di blocco o da una telefonata
     if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: NOISES[kind][1], artist: "Piccoli Passi" });
@@ -4734,7 +4738,7 @@
       case "tooth-del": setTooth(t.dataset.id, null); closeSheet(); toast("Tolto, anche dal diario"); render(true); break;
       case "noise-play": noisePlay(t.dataset.k); render(true); break;
       case "noise-stop": noiseStop(); render(true); break;
-      case "noise-timer": noiseMin = Number(t.dataset.v); if (noise) noise.end = noiseMin ? Date.now() + noiseMin * 6e4 : 0; render(true); break;
+      case "noise-timer": noiseMin = Number(t.dataset.v); if (noise && (noiseMin || 60) > noise.mins - noise.a.currentTime / 60) noisePlay(noise.kind); else if (noise) noise.end = noiseMin ? Date.now() + noiseMin * 6e4 : 0; render(true); break;
       case "aid-rem": { const x = AIDS.find(v => v.id === t.dataset.id); if (x) openRem(null, null, { e: x.e, t: x.t, kind: "once", start: iso(aidDue(x)), time: "09:00", note: x.site }); break; }
       case "pdf-ped": { const n = Number(ui.pedN || 14); await sendFile(pedPdf(n), "riepilogo-" + slug() + "-" + iso(today0()) + ".pdf", "application/pdf", t.dataset.v === "share"); break; }
       case "pdf-care": {
