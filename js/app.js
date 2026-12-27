@@ -1,6 +1,6 @@
 "use strict";
 (function () {
-  const VERSION = "5.6.0";
+  const VERSION = "6.0.0";
   const app = document.getElementById("app");
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
@@ -17,8 +17,8 @@
     del(k) { try { localStorage.removeItem("pp." + k); } catch (e) { /* ignore */ } }
   };
   // Dati di ogni figlio (salvati come "k.<id>.<chiave>") e dati in comune per la famiglia
-  const KID_KEYS = ["foods", "ready", "done", "growth", "health", "appts", "questions", "diary", "plan", "ms", "rem", "remDone"];
-  const SHARED_KEYS = ["favs", "myEvents", "contacts", "evKm", "theme", "videos", "home", "shop"];
+  const KID_KEYS = ["foods", "ready", "done", "growth", "health", "appts", "questions", "diary", "plan", "ms", "rem", "remDone", "teeth"];
+  const SHARED_KEYS = ["favs", "myEvents", "contacts", "evKm", "theme", "videos", "home", "shop", "checks"];
   let kids = raw.get("kids", null);
   let activeKid = raw.get("activeKid", null);
   if (!kids) {
@@ -54,12 +54,13 @@
       raw.set(KID_KEYS.includes(k) ? "k." + activeKid + "." + k : k, v);
     }
   };
-  let settings, foods, ready, done, growth, health, appts, questions, diary, plan, ms, rem, remDone;
+  let searchIndex = null;   // indice della ricerca, creato al primo uso
+  let settings, foods, ready, done, growth, health, appts, questions, diary, plan, ms, rem, remDone, teeth;
   function loadKid() {
     settings = S.get("settings", null);
     foods = S.get("foods", {}); ready = S.get("ready", {}); done = S.get("done", {});
     growth = S.get("growth", []); health = S.get("health", {}); appts = S.get("appts", []); questions = S.get("questions", []);
-    diary = S.get("diary", []); plan = S.get("plan", {}); ms = S.get("ms", {}); rem = S.get("rem", []); remDone = S.get("remDone", {});
+    diary = S.get("diary", []); plan = S.get("plan", {}); ms = S.get("ms", {}); rem = S.get("rem", []); remDone = S.get("remDone", {}); teeth = S.get("teeth", {});
   }
   loadKid();
   let favs = S.get("favs", {});
@@ -70,11 +71,12 @@
   let videos = S.get("videos", {});
   let home = S.get("home", null);
   let shop = S.get("shop", []);
+  let checks = S.get("checks", {});   // liste pronte: «lista.voce» → data in cui è stata spuntata
   function loadShared() {
-    favs = S.get("favs", {}); myEvents = S.get("myEvents", []); videos = S.get("videos", {}); contacts = S.get("contacts", {}); home = S.get("home", null); shop = S.get("shop", []);
+    favs = S.get("favs", {}); myEvents = S.get("myEvents", []); videos = S.get("videos", {}); contacts = S.get("contacts", {}); home = S.get("home", null); shop = S.get("shop", []); checks = S.get("checks", {});
   }
   function switchKid(id) {
-    activeKid = id; raw.set("activeKid", id); loadKid(); ui.wStart = ui.dSel = ui.dMon = ui.rDose = null;
+    activeKid = id; raw.set("activeKid", id); loadKid(); searchIndex = null; ui.wStart = ui.dSel = ui.dMon = ui.rDose = null;
   }
   const kidAge = k => { const keep = settings; settings = k; const a = age(); settings = keep; return a; };
   const ui = { apptScope: "kid", rAge: "ora", rCat: "tutte", rSeason: false, rFav: false, rQ: "", aArea: "tutte", aAll: false, playTab: "giochi", evTab: "prossimi", fQ: "", openCats: {}, healthTab: "agenda", gMetric: "weight" };
@@ -209,13 +211,15 @@
   }
 
   /* ---------------- Router ---------------- */
-  const TITLES = { oggi: "Piccoli Passi", ricette: "Pappa", ricetta: "Ricetta", guida: "Pappa", sezione: "Guida", diario: "Diario", cibi: "Pappa", settimana: "Pappa", spesa: "Pappa", giochi: "Scopri", attivita: "Gioco", eventi: "Scopri", impostazioni: "Impostazioni", allergeni: "Pappa", salute: "Salute", emergenze: "Emergenze", mese: "Scopri" };
-  const PARENT = { ricetta: "#/ricette", sezione: "#/guida", attivita: "#/giochi", impostazioni: "#/oggi", emergenze: "#/salute" };
+  const TOOL_TITLES = { dentini: "Dentini", rumore: "Suoni", liste: "Liste", aiuti: "Aiuti", pediatra: "Pediatra", scheda: "Scheda" };
+  const TITLES = { posso: "Pappa", strumenti: "Scopri", cerca: "Cerca", oggi: "Piccoli Passi", ricette: "Pappa", ricetta: "Ricetta", guida: "Pappa", sezione: "Guida", diario: "Diario", cibi: "Pappa", settimana: "Pappa", spesa: "Pappa", giochi: "Scopri", attivita: "Gioco", eventi: "Scopri", impostazioni: "Impostazioni", allergeni: "Pappa", salute: "Salute", emergenze: "Emergenze", mese: "Scopri" };
+  const parentOf = r => (r.view === "strumenti" && r.id ? (/^lista-/.test(r.id) ? "#/strumenti/liste" : "#/strumenti") : PARENT[r.view]);
+  const PARENT = { cerca: "#/oggi", ricetta: "#/ricette", sezione: "#/guida", attivita: "#/giochi", impostazioni: "#/oggi", emergenze: "#/salute" };
   // Cinque sezioni: Oggi, Diario, Pappa (ricette, guida, cibi, allergeni), Salute, Scopri (giochi, mese per mese, eventi)
-  const TAB_OF = { ricette: "pappa", ricetta: "pappa", guida: "pappa", sezione: "pappa", cibi: "pappa", allergeni: "pappa", settimana: "pappa", spesa: "pappa", giochi: "scopri", attivita: "scopri", mese: "scopri", eventi: "scopri", emergenze: "salute" };
+  const TAB_OF = { posso: "pappa", strumenti: "scopri", cerca: "oggi", ricette: "pappa", ricetta: "pappa", guida: "pappa", sezione: "pappa", cibi: "pappa", allergeni: "pappa", settimana: "pappa", spesa: "pappa", giochi: "scopri", attivita: "scopri", mese: "scopri", eventi: "scopri", emergenze: "salute" };
   const HUBS = {
-    pappa: [["ricette", "🥣 Ricette"], ["settimana", "🗓️ Settimana"], ["spesa", "🛒 Spesa"], ["guida", "📖 Guida"], ["cibi", "📒 Cibi provati"], ["allergeni", "⚠️ Allergeni"]],
-    scopri: [["giochi", "🧸 Giochi"], ["mese", "📆 Mese per mese"], ["eventi", "📍 Eventi"]]
+    pappa: [["ricette", "🥣 Ricette"], ["settimana", "🗓️ Settimana"], ["spesa", "🛒 Spesa"], ["posso", "🤔 Può mangiarlo?"], ["guida", "📖 Guida"], ["cibi", "📒 Cibi provati"], ["allergeni", "⚠️ Allergeni"]],
+    scopri: [["giochi", "🧸 Giochi"], ["mese", "📆 Mese per mese"], ["eventi", "📍 Eventi"], ["strumenti", "🧰 Strumenti"]]
   };
   const hubNav = view => {
     const h = HUBS[TAB_OF[view]];
@@ -231,7 +235,7 @@
 
   function viewHtml(r) {
     if (!settings) return viewWelcome();
-    return hubNav(r.view) + viewPage(r);
+    return (r.view === "strumenti" && r.id ? "" : hubNav(r.view)) + viewPage(r);
   }
   function viewPage(r) {
     switch (r.view) {
@@ -251,6 +255,9 @@
       case "salute": return viewHealth();
       case "emergenze": return viewEmergency();
       case "mese": return viewMonth(r.id);
+      case "posso": return viewCanEat();
+      case "strumenti": return viewTools(r.id);
+      case "cerca": return viewSearch();
       default: return viewToday();
     }
   }
@@ -301,11 +308,12 @@
       chip.innerHTML = `<span class="kid-dot" style="background:${kidColor(settings.id)}">${esc(n.charAt(0).toUpperCase())}</span><span class="kid-name">${esc(n)}</span><span aria-hidden="true">▾</span>`;
       chip.setAttribute("aria-label", "Profilo: " + n + ". Cambia figlio");
     }
-    document.getElementById("topTitle").textContent = TITLES[r.view] || "Piccoli Passi";
+    document.getElementById("topTitle").textContent = (r.view === "strumenti" && r.id && (TOOL_TITLES[r.id] || "Lista")) || TITLES[r.view] || "Piccoli Passi";
     updateNetChip();
-    document.getElementById("btnBack").hidden = !PARENT[r.view] || !settings;
-    document.getElementById("brand").querySelector("img").hidden = !!PARENT[r.view];
+    document.getElementById("btnBack").hidden = !parentOf(r) || !settings;
+    document.getElementById("brand").querySelector("img").hidden = !!parentOf(r);
     if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+    if (r.view === "cerca" && !keepScroll && !ui.gQ) { const i = document.getElementById("gQ"); if (i) i.focus({ preventScroll: true }); }
   }
 
   function goBack() {
@@ -313,7 +321,7 @@
     let nav = null;
     try { nav = sessionStorage.getItem("pp.nav"); } catch (e) { /* memoria bloccata */ }
     if (nav) history.back();
-    else location.hash = PARENT[r.view] || "#/oggi";
+    else location.hash = parentOf(r) || "#/oggi";
   }
   document.getElementById("btnBack").addEventListener("click", goBack);
   window.addEventListener("hashchange", ev => { if (/#\/diario/.test(ev.oldURL || "") && !/#\/diario/.test(location.hash)) ui.dSel = ui.dMon = null; try { sessionStorage.setItem("pp.nav", "1"); } catch (e) { /* memoria bloccata */ } closeSheet(); if (cook) closeCook(); landed(); });
@@ -757,7 +765,9 @@
         </span>
       </a><label class="mh-cam" aria-label="${settings.photo ? "Cambia la foto" : "Aggiungi una foto"}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg><input type="file" accept="image/*" data-act="kid-photo" hidden></label></div>` : ""}
 
-      ${sleepLiveCard()}
+      ${noiseBar()}
+      ${sleepLiveCard()}${napCard()}
+      ${feverCard()}
       ${weaning ? todayMenuCard() : ""}
       ${todayDiaryCard()}
       ${remTodayCard()}
@@ -1373,10 +1383,12 @@
     };
     const any = data.some(x => x.sonno || x.latte || x.pannolino || x.pasto);
     if (!any) return `<div class="empty"><b>📊</b>Qui vedrai l'andamento di nanne, poppate e pannolini delle ultime due settimane, man mano che li segni nel diario.</div>`;
-    return `<div class="card"><h2>😴 Sonno al giorno</h2>${bars("sonno", durTxt, "")}</div>
-      <div class="card"><h2>🍼 Poppate e biberon</h2>${bars("latte", v => String(v), " al giorno")}</div>
-      <div class="card"><h2>🥣 Pappe</h2>${bars("pasto", v => String(v), " al giorno")}</div>
-      <div class="card"><h2>🧷 Pannolini</h2>${bars("pannolino", v => String(v), " al giorno")}</div>
+    const has = k => data.some(x => x[k]);
+    return `${has("sonno") ? `<div class="card"><h2>😴 Sonno al giorno</h2>${bars("sonno", durTxt, "")}${sleepNeedNote()}</div>` : ""}
+      ${has("latte") ? `<div class="card"><h2>🍼 Poppate e biberon</h2>${bars("latte", v => String(v), " al giorno")}</div>` : ""}
+      ${has("ml") ? `<div class="card"><h2>🍼 Latte nel biberon</h2>${bars("ml", v => v + " ml", " al giorno")}</div>` : ""}
+      ${has("pasto") ? `<div class="card"><h2>🥣 Pappe</h2>${bars("pasto", v => String(v), " al giorno")}</div>` : ""}
+      ${has("pannolino") ? `<div class="card"><h2>🧷 Pannolini</h2>${bars("pannolino", v => String(v), " al giorno")}</div>` : ""}
       <p class="disclaimer">Ogni bambino ha i suoi ritmi: l'andamento serve a voi e al pediatra per capire le abitudini, non è un voto.</p>`;
   }
 
@@ -1411,11 +1423,11 @@
         <div class="field"><span>Quanto?</span></div>${pick("q", [["poco", "Poco"], ["meta", "Metà"], ["tutto", "Tutto"]], v.q || "")}
         <div class="field"><span>Com'è andata?</span></div>${pick("r", Object.keys(REACT).map(k => [k, REACT[k][0] + " " + REACT[k][1]]), v.r || "si")}` + note;
     } else if (type === "latte") {
-      const kind = v.kind || defaultMilk();
+      const kind = v.kind || defaultMilk(), lastB = !x && diaryAll().filter(z => z.type === "latte" && z.kind === "biberon" && z.ml).sort((p, q) => (p.date + (p.time || "")).localeCompare(q.date + (q.time || ""))).pop();
       f = time("time", "Ora", v.time || nowHM()) + `<div class="field"><span>Come?</span></div>${pick("kind", [["seno", "🤱 Seno"], ["biberon", "🍼 Biberon"]], kind)}
         <div id="lgSide"${kind === "seno" ? "" : " hidden"}><div class="field"><span>Lato</span></div>${pick("side", [["sx", "Sinistro"], ["dx", "Destro"], ["entrambi", "Entrambi"]], v.side || "")}</div>
-        <div class="cols"><label class="field"><span>Quantità (ml)</span><input type="number" inputmode="numeric" name="ml" min="0" max="400" value="${esc(v.ml || "")}" placeholder="Biberon"></label>
-        <label class="field"><span>Durata (min)</span><input type="number" inputmode="numeric" name="min" min="0" max="120" value="${esc(v.min || "")}" placeholder="Seno"></label></div>` + note;
+        <label class="field" id="lgMl"${kind === "seno" ? " hidden" : ""}><span>Quantità (ml)${lastB ? " · come l'ultima volta" : ""}</span><input type="number" inputmode="numeric" name="ml" min="0" max="400" value="${esc(v.ml || (lastB ? lastB.ml : ""))}" placeholder="Es. 180"></label>
+        <label class="field" id="lgMin"${kind === "seno" ? "" : " hidden"}><span>Durata (min)</span><input type="number" inputmode="numeric" name="min" min="0" max="120" value="${esc(v.min || "")}" placeholder="Facoltativa"></label>` + note;
     } else if (type === "sonno") {
       f = `<div class="cols">${time("time", "Si è addormentato alle", v.time || nowHM())}${time("end", "Si è svegliato alle", v.end || "")}</div>
         <p class="small muted" style="margin-top:-6px">Lascia vuoto «svegliato» se sta ancora dormendo: lo segni dopo con un tocco. Se si sveglia dopo mezzanotte, va bene lo stesso.</p>
@@ -1487,7 +1499,7 @@
         else if (before.includes(fid) && old.r === "reaz" && f1.r === "reaz" && !diary.some(v => v.id !== x.id && !v.del && v.r === "reaz" && (v.foods || []).includes(fid))) f1.r = x.r;
       });
       S.set("foods", foods);
-    } else if (type === "latte") { x.kind = g("kind"); x.side = g("side"); x.ml = Number(g("ml")) || ""; x.min = Number(g("min")) || ""; }
+    } else if (type === "latte") { x.kind = g("kind"); x.side = g("side"); x.ml = Number(g("ml")) || ""; x.min = Number(g("min")) || ""; if (x.kind === "biberon") x.side = x.min = ""; else x.ml = ""; }
     else if (type === "sonno") {
       x.kind = g("kind"); x.end = g("end") || null;
       if (!x.time) { toast("Indica quando si è addormentato"); return false; }
@@ -1523,6 +1535,8 @@
     if (old) diary = diary.map(v => (v.id === x.id ? x : v)); else diary.push(x);
     S.set("diary", diary);
     const mk = Object.keys(ms).find(k => ms[k] && ms[k].log === x.id);
+    const tk = Object.keys(teeth).find(k => teeth[k] && teeth[k].log === x.id);
+    if (tk && teeth[tk].d !== x.date) { teeth[tk] = Object.assign({}, teeth[tk], { d: x.date }); S.set("teeth", teeth); }
     if (mk && ms[mk].date !== x.date) { ms[mk] = Object.assign({}, ms[mk], { date: x.date }); S.set("ms", ms); }
     return true;
   }
@@ -1554,6 +1568,7 @@
     if (!x) return;
     if (x.type === "pasto") { unlogFoods(x.foods || [], x); S.set("foods", foods); }
     Object.keys(ms || {}).forEach(k => { if (ms[k] && ms[k].log === id) { ms[k] = null; S.set("ms", ms); } });
+    Object.keys(teeth).forEach(k => { if (teeth[k] && teeth[k].log === id) { teeth[k] = null; S.set("teeth", teeth); } });
     (x.photos || []).forEach(dropPhoto);
     diary = diary.map(v => (v.id === id ? { id, del: true, date: x.date, type: x.type } : v));
     S.set("diary", diary);
@@ -1730,8 +1745,8 @@
         : `<p class="small muted">Nessuna scadenza nei prossimi due mesi.</p>`}
       <p class="disclaimer">Le date di bilanci e vaccinazioni sono indicative: fa fede la chiamata del vostro centro vaccinale e del pediatra.</p>`;
   }
-  function openRem(preset, id) {
-    const r = id ? rem.find(x => x.id === id) : Object.assign({ start: iso(today0()) }, REM_PRESETS[preset] || REM_PRESETS[4]);
+  function openRem(preset, id, ready0) {
+    const r = id ? rem.find(x => x.id === id) : Object.assign({ start: iso(today0()) }, ready0 || REM_PRESETS[preset] || REM_PRESETS[4]);
     if (!id && r.kind === "every") r.time = nowHM(); // la prima dose: adesso
     if (!r) return;
     const k = r.kind;
@@ -2291,8 +2306,8 @@
   const TOUR = [
     { e: "🏠", t: "Oggi", d: "Ogni giorno: l'età e il mese che sta vivendo, il diario della giornata a portata di tocco, appuntamenti, promemoria e un consiglio, una ricetta e un gioco adatti a lui." },
     { e: "📅", t: "Diario", d: "Un calendario dove segnare pappe, poppate, nanne, pannolini, peso, febbre, prime volte e foto. In «Ricordi» trovi tutte le foto mese per mese, in «Andamento» sonno e poppate delle ultime settimane." },
-    { e: "🥣", t: "Pappa", d: "Ricette per lo svezzamento (anche con il Bimby), la settimana delle pappe con la lista della spesa, la guida, i cibi provati e il percorso degli allergeni." },
-    { e: "🩺", t: "Salute e Scopri", d: "Agenda, promemoria, curve di crescita e guide pratiche; poi giochi, tappe dello sviluppo, mese per mese ed eventi vicino a casa. Dalla croce rossa in alto, sempre, le emergenze." },
+    { e: "🥣", t: "Pappa", d: "Ricette per lo svezzamento (anche con il Bimby), il menu della settimana (due dosi alla volta, con lista della spesa e PDF da stampare), «Può mangiarlo?», la guida, i cibi provati e gli allergeni." },
+    { e: "🩺", t: "Salute e Scopri", d: "Agenda, promemoria, curve di crescita e guide pratiche; poi giochi, tappe dello sviluppo, mese per mese, eventi e gli «Strumenti»: rumore bianco, dentini, liste pronte, scheda per i nonni, riepilogo per il pediatra. In alto, sempre, la ricerca 🔎 e le emergenze." },
     { e: "👨‍👩‍👧", t: "Con la famiglia", d: "Dall'ingranaggio in alto (Impostazioni) puoi condividere tutto con il partner (o in sola lettura con i nonni): i dati partono cifrati e restano solo vostri." }
   ];
   function openTour(i) {
@@ -2880,6 +2895,7 @@
       ${c.pedTel ? callBtn("Pediatra" + (c.pedName ? " – " + c.pedName : ""), "Il vostro pediatra", c.pedTel, c.pedTel, "🩺") : ""}
       ${c.gmTel ? callBtn("Guardia medica", "Notte, weekend e festivi", c.gmTel, c.gmTel, "🌙") : ""}
       ${c.otherTel ? callBtn(c.otherName || "Altro contatto", "", c.otherTel, c.otherTel, "👵") : ""}
+      ${isRO() ? [["p1Name", "p1Tel"], ["p2Name", "p2Tel"]].map(([a, b]) => (c[b] ? callBtn(c[a] || "Genitore", "", c[b], c[b], "👨‍👩‍👧") : "")).join("") : ""}
       ${EMERGENCY_NUMBERS.filter(n => !n.main).map(n => callBtn(n.t, n.sub, n.tel, n.show, n.e)).join("")}
       <details class="group" ${c.pedTel ? "" : "open"}><summary>✏️ ${c.pedTel ? "Modifica i vostri numeri" : "Aggiungi pediatra e guardia medica"}</summary>
         <form id="contactsForm" style="padding:0 16px 16px">
@@ -3061,11 +3077,382 @@
         <div style="padding:0 16px 14px"><div class="prose">${g.html}</div>${videoBlock("care:" + g.id, g.videos, g.q)}</div></details>`).join("")}`;
   }
 
+  /* ---------------- Strumenti: tante piccole cose utili ogni giorno ---------------- */
+  const oa = () => (settings && settings.sex === "f" ? "a" : "o");   // sveglio / sveglia
+  const toolRow = (href, e, t, sub, tag) => `<a class="card list-card" href="${href}"><div class="big-emoji">${e}</div><div class="grow"><h3>${t}</h3><div class="meta">${sub}</div>${tag ? `<span class="tag green">${tag}</span>` : ""}</div><span class="muted">›</span></a>`;
+  function viewTools(id) {
+    if (id === "dentini") return viewTeeth();
+    if (id === "liste") return viewLists();
+    if (/^lista-/.test(id || "")) return viewList(id.slice(6));
+    if (id === "rumore") return viewNoise();
+    if (id === "aiuti") return viewAids();
+    if (id === "pediatra") return viewPedDoc();
+    if (id === "scheda") return viewCareDoc();
+    const nT = teethOut().length, casa = listCount(CHECKLISTS[0]);
+    return `
+      <a class="search as-link" href="#/cerca">🔎 Cerca in tutta l'app</a>
+      <div class="section-title"><h2>Ogni giorno</h2></div>
+      ${toolRow("#/posso", "🤔", "Può mangiarlo?", "Miele, uva, prosciutto, gelato…: da che età e come darli")}
+      ${toolRow("#/strumenti/rumore", "🎵", "Rumore bianco", "Suoni per la nanna, con spegnimento automatico", noise ? "in funzione" : "")}
+      ${toolRow("#/strumenti/dentini", "🦷", "Dentini", nT ? plural(nT, "dentino spuntato", "dentini spuntati") + " su 20" : "Segna quando spuntano e scopri quali arrivano")}
+      <div class="section-title"><h2>Da stampare o mandare</h2></div>
+      ${toolRow("#/strumenti/scheda", "👵", "Scheda per chi lo tiene", "Per nonni, nido e baby-sitter: numeri, cibi, nanna, abitudini")}
+      ${toolRow("#/strumenti/pediatra", "🩺", "Riepilogo per il pediatra", "Crescita, pappe, sonno, febbre e domande in un PDF")}
+      ${toolRow("#/settimana", "🗓️", "Menu della settimana", "Con ricette e lista della spesa, dal pulsante «Menu in PDF»")}
+      <div class="section-title"><h2>Per organizzarsi</h2></div>
+      ${toolRow("#/strumenti/liste", "✅", "Casa sicura e liste pronte", "Borsa, weekend, nido, armadietto dei medicinali", casa.n ? "Casa sicura: " + casa.n + "/" + casa.tot : "")}
+      ${toolRow("#/strumenti/aiuti", "🏛️", "Scadenze e aiuti", "ISEE, assegno unico, bonus nido, congedi, documenti")}`;
+  }
+
+  /* --- Può mangiarlo? --- */
+  const fromTxt = n => (n >= 120 ? "non da piccoli" : n < 24 ? "dai " + n + " mesi" : "dai " + n / 12 + " anni");
+  const CE_TXT = { si: ["✅", "Sì", "green"], cau: ["🟡", "Con attenzione", "yellow"], no: ["⛔", "Non ancora", "warn"] };
+  const canEat = (f, m) => (m < f.from ? "no" : f.lim ? "cau" : "si");
+  function viewCanEat() {
+    const m = ageM(), q = normTxt(ui.ceQ || ""), sel = ui.ceF || "tutti";
+    const all = CAN_EAT.map(f => ({ f, v: canEat(f, m) })), list = all.filter(x => (sel === "tutti" || x.v === sel) && (!q || normTxt(x.f.n).includes(q)));
+    const chip = (v, l) => `<button class="chip ${sel === v ? "on" : ""}" data-act="set" data-k="ceF" data-v="${v}">${l}</button>`;
+    const row = ({ f, v }) => {
+      const fd = f.id && foodById(f.id), tried = f.id && foods[f.id];
+      return `<details class="ce"${q && list.length < 3 ? " open" : ""}><summary><span class="st">${f.e}</span><span class="grow"><b>${esc(f.n)}</b>${v === "no" ? `<small>${fromTxt(f.from)}</small>` : ""}</span><span class="tag ${CE_TXT[v][2]}">${CE_TXT[v][0]} ${CE_TXT[v][1]}</span></summary>
+        <div class="ce-body"><p><b>${v === "no" ? "Quando e come:" : "Come darlo:"}</b> ${esc(f.how)}</p>${f.why ? `<p class="muted">${esc(f.why)}</p>` : ""}
+          ${fd && fd.al ? `<span class="tag al">${ALLERGENS[fd.al].e} allergene: ${esc(ALLERGENS[fd.al].n.toLowerCase())}</span>` : ""}
+          ${tried ? `<span class="tag ${tried.r === "reaz" ? "warn" : "green"}">${tried.r === "reaz" ? "⚠️ segnata una reazione: senti il pediatra" : "già provato " + dayPrep(parseISO(tried.date), "il") + fmt(parseISO(tried.date), { day: "numeric", month: "short" })}</span>` : fd && fd.id && v !== "no" ? `<button class="btn ghost small" data-act="food" data-id="${esc(f.id)}">Segna il primo assaggio</button>` : ""}</div></details>`;
+    };
+    return `
+      <input class="search" type="search" placeholder="Miele, uva, prosciutto…" value="${esc(ui.ceQ || "")}" data-input="ceQ" aria-label="Cerca un alimento">
+      <div class="chips">${chip("tutti", "Tutti")}${chip("si", "✅ Sì")}${chip("cau", "🟡 Con attenzione")}${chip("no", "⛔ Non ancora")}</div>
+      <p class="small muted">Risposte per ${settings.name ? esc(settings.name) + ", che ha " + plural(m, "mese", "mesi") : "un bimbo di " + plural(m, "mese", "mesi")}. Tocca un alimento per sapere come darlo.</p>
+      ${m >= 6 && m < 12 ? `<details class="group"><summary>🍼 E il latte? Quanto e fino a quando</summary><div class="prose" style="padding:0 16px 14px">
+        <p>Fino all'anno il latte materno o la formula restano l'alimento principale. Con le pappe avviate, di solito bastano <b>circa 3 poppate al giorno</b>. Con la sola formula si parla in genere di 500-600 ml al giorno, che scendono a circa 400 ml verso i 10-12 mesi; con l'allattamento misto regolatevi sul seno e sul suo appetito.</p>
+        <p><b>Acqua</b> a ogni pasto, dal bicchiere. <b>Vitamina D</b>: 400 unità al giorno per tutto il primo anno, salvo diversa indicazione del pediatra. Il <b>latte vaccino</b> da bere aspetta i 12 mesi.</p></div></details>` : ""}
+      <div id="results">${list.length ? `<div class="card ce-list">${list.map(row).join("")}</div>` : `<div class="empty"><b>🤷</b>Non lo trovo nell'elenco${q ? ": chiedilo al pediatra, oppure cerca un alimento simile" : ""}.${q ? `<br><button class="btn ghost small" style="margin-top:10px" data-act="q-add" data-q="Può mangiare: ${esc(ui.ceQ)}?">➕ Aggiungi alle domande per il pediatra</button>` : ""}</div>`}</div>
+      <p class="disclaimer">Indicazioni generali per bimbi sani. Con allergie in famiglia, eczema importante o malattie, segui il pediatra.</p>`;
+  }
+
+  /* --- Sonno: quanto ne serve e quando arriverà la prossima nanna --- */
+  const sleepAge = m => SLEEP_AGE.find(x => m >= x.min && m < x.max) || null;
+  const hTxt = h => (Math.floor(h) || "") + ({ 0.25: "¼", 0.5: "½", 0.75: "¾" }[h % 1] || "");
+  function lastWake() {
+    return diaryAll().filter(x => x.type === "sonno" && x.end && x.time).map(x => { const e = parseISO(x.endDate || x.date); e.setHours(0, toMin(x.end), 0, 0); return e; })
+      .filter(e => e <= Date.now()).sort((a, b) => b - a)[0] || null;
+  }
+  const hmR = ms5 => hm(new Date(Math.round(ms5 / 3e5) * 3e5));   // arrotondato a 5 minuti
+  // Stima dalla fine dell'ultimo sonno e dalle ore di veglia abituali per l'età. Compare solo se si segnano le nanne.
+  function napCard() {
+    const a = age(), sa = a && sleepAge(a.m), w = lastWake();
+    if (!sa || !w || sleeping()) return "";
+    const awake = Math.round((Date.now() - w) / 6e4), max = sa.wake[1] * 60;
+    if (awake > max + 150) return "";                               // manca una nanna segnata: meglio non dire niente
+    const from = +w + sa.wake[0] * 36e5, to = +w + sa.wake[1] * 36e5, night = new Date(from).getHours() >= 18;
+    const txt = awake > max ? "È svegli" + oa() + " da un po': guarda se ha sonno (occhi strofinati, sbadigli, nervosismo)."
+      : (night ? "Nanna della notte" : "Prossima nanna") + (from <= Date.now() ? " da adesso alle <b>" + hmR(to) + "</b>" : " tra le <b>" + hmR(from) + "</b> e le <b>" + hmR(to) + "</b>");
+    return `<div class="card lg-live nap"><span class="lg-ic lc-purple">${night ? "🌙" : "😴"}</span><div class="grow"><b>Svegli${oa()} da ${durTxt(awake)}</b><div class="small muted">${txt}</div></div>
+      <button class="btn ghost small" data-act="sleep-start">Dorme</button></div>`;
+  }
+  function sleepNeedNote() {
+    const sa = sleepAge(ageM());
+    return sa ? `<p class="small muted" style="margin:6px 0 0">A questa età servono in tutto <b>${sa.need[0]}-${sa.need[1]} ore</b> nelle 24 ore, riposini compresi; di solito ${sa.naps === "1" ? "un riposino" : sa.naps + " riposini"}, con ${hTxt(sa.wake[0])}-${hTxt(sa.wake[1])} ore di veglia tra l'uno e l'altro.</p>` : "";
+  }
+
+  /* --- Febbre e farmaci delle ultime 24 ore: quanto tempo è passato. Nessuna indicazione di dose: la dà il pediatra --- */
+  function feverCard() {
+    const at = x => { const d = parseISO(x.date); d.setHours(0, toMin(x.time || "12:00"), 0, 0); return +d; }, now = Date.now(), ago = x => durTxt(Math.max(0, Math.round((now - at(x)) / 6e4))) + " fa";
+    const xs = diaryAll().filter(x => x.type === "salute" && now - at(x) < 24 * 36e5 && at(x) <= now + 6e5).sort((a, b) => at(b) - at(a));
+    const t = xs.find(x => Number(x.temp)), med = xs.find(x => x.med), hot = t && Number(t.temp) >= 38, m = ageM();
+    if (!med && !(t && Number(t.temp) >= 37.5)) return "";
+    return `<div class="card fever${hot ? " hot" : ""}"><div class="card-kicker">🌡️ Febbre e farmaci, ultime 24 ore</div>
+      ${t ? `<div class="fv-row"><span>Ultima temperatura</span><b>${esc(String(t.temp).replace(".", ","))} °C</b><small>${ago(t)}</small></div>` : ""}
+      ${med ? `<div class="fv-row"><span>Ultimo farmaco</span><b>${esc(med.med)}</b><small>${ago(med)}</small></div>` : ""}
+      ${hot && m < 3 ? `<p class="small" style="margin:8px 0 0"><b>Sotto i 3 mesi, con 38 °C o più, senti subito il pediatra o vai in pronto soccorso.</b></p>` : `<p class="small muted" style="margin:8px 0 0">Dose e ore da aspettare: solo quelle indicate dal pediatra. <a href="#/emergenze">Quando preoccuparsi ›</a></p>`}
+      <div class="btn-row"><button class="btn ghost small" data-act="log-add" data-type="salute">➕ Segna temperatura o farmaco</button></div></div>`;
+  }
+
+  /* --- Dentini --- */
+  const toothName = id => { const t = TEETH.find(x => x.p === Number(id[2])); return t.n + (id[0] === "s" ? " in alto" : " in basso") + (id[1] === "d" ? " a destra" : " a sinistra"); };
+  const teethOut = () => Object.keys(teeth || {}).filter(k => teeth[k] && teeth[k].d);
+  function viewTeeth() {
+    const m = ageM(), out = teethOut().sort((a, b) => teeth[b].d.localeCompare(teeth[a].d));
+    // posizione sull'arcata, vista di fronte: la destra del bimbo è a sinistra di chi guarda
+    const arc = up => ["d", "s"].flatMap(side => (side === "d" ? [5, 4, 3, 2, 1] : [1, 2, 3, 4, 5]).map((p, i) => {
+      const k = (side === "d" ? i : i + 5), ang = Math.PI * (0.96 - k * 0.92 / 9), x = 50 + 39 * Math.cos(ang), y = up ? 48 - 41 * Math.sin(ang) : 52 + 41 * Math.sin(ang), id = (up ? "s" : "i") + side + p, t = teeth[id];
+      return `<button class="tooth t${p}${t && t.d ? " on" : ""}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%" data-act="tooth" data-id="${id}" aria-label="${toothName(id)}${t && t.d ? ", spuntato" : ""}">${t && t.d ? "✓" : ""}</button>`;
+    })).join("");
+    const rng = (r, l) => (r[0] <= m + 2 && r[1] >= m ? [[l, r]] : []);
+    const next = TEETH.flatMap(t => rng(t.low, t.n + " in basso").concat(rng(t.up, t.n + " in alto"))).filter(([l]) => !["d", "s"].every(sd => { const p = TEETH.find(t => l.startsWith(t.n)).p; return teeth[(/alto/.test(l) ? "s" : "i") + sd + p] && teeth[(/alto/.test(l) ? "s" : "i") + sd + p].d; })).sort((a, b) => a[1][0] - b[1][0]);
+    return `
+      <div class="card center"><div class="card-kicker">🦷 ${out.length} su 20</div>
+        <div class="mouth"><span class="mouth-l up">sopra</span><span class="mouth-l low">sotto</span>${arc(true)}${arc(false)}</div>
+        <p class="small muted" style="margin:6px 0 0">Tocca un dentino quando spunta. Vista di fronte: la sua destra è alla tua sinistra.</p></div>
+      ${next.length ? `<div class="card tint-blue"><div class="card-kicker">🔜 Di solito a questa età</div>${next.map(([l, r]) => `<p class="small" style="margin:4px 0"><b>${esc(l)}</b> · tra ${r[0]} e ${r[1]} mesi</p>`).join("")}<p class="small muted" style="margin:8px 0 0">Ordine e tempi cambiano molto da un bimbo all'altro.</p></div>` : ""}
+      ${out.length ? `<div class="section-title"><h2>Spuntati</h2></div><div class="card" style="padding:4px 0">${out.map(k => { const a = ageAt(teeth[k].d); return `<button class="food" data-act="tooth" data-id="${k}"><span class="st">🦷</span><span class="grow">${toothName(k)}<br><span class="small muted">${fmt(parseISO(teeth[k].d), { day: "numeric", month: "long", year: "numeric" })}${a ? " · a " + plural(a.m, "mese", "mesi") : ""}</span></span><span class="muted">›</span></button>`; }).join("")}</div>` : ""}
+      <div class="section-title"><h2>Cura e fastidi</h2></div>
+      <div class="card prose"><ul>${TEETH_TIPS.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+  }
+  function openTooth(id) {
+    const t = teeth[id], on = t && t.d;
+    openSheet(`<h2>🦷 ${toothName(id)}</h2><form id="toothForm" data-id="${id}">
+      <label class="field"><span>Spuntato il</span><input type="date" name="d" value="${esc(on ? t.d : iso(today0()))}" max="${iso(today0())}" min="${esc(settings.birth)}" required></label>
+      <p class="small muted">Finisce anche nel diario, tra le prime volte.</p>
+      <div class="btn-row"><button class="btn" type="submit" style="flex:1">${on ? "Salva" : "È spuntato! 🎉"}</button>${on ? `<button class="btn danger" type="button" data-act="tooth-del" data-id="${id}">Togli</button>` : ""}<button class="btn ghost" type="button" data-act="close">Annulla</button></div></form>`);
+  }
+  function setTooth(id, d) {
+    const old = teeth[id];
+    if (old && old.log) diary = diary.map(v => (v.id === old.log && !d ? { id: v.id, del: true, date: v.date, type: v.type } : v.id === old.log ? Object.assign({}, v, { date: d }) : v));
+    let log = old && old.log;
+    if (d && !(log && diary.some(v => v.id === log && !v.del))) { log = "l" + Date.now().toString(36); diary.push({ id: log, date: d, type: "traguardo", time: "", t: "Nuovo dentino: " + toothName(id).toLowerCase(), by: me() || undefined }); }
+    teeth[id] = d ? { d, log } : null;
+    S.set("teeth", teeth); S.set("diary", diary);
+  }
+
+  /* --- Casa sicura e liste pronte: spunte condivise con la famiglia --- */
+  const listItems = l => l.groups.flatMap(g => g.items);
+  const listCount = l => { const xs = listItems(l); return { n: xs.filter(([k]) => checks[l.id + "." + k]).length, tot: xs.length }; };
+  function viewLists() {
+    return `<p class="small muted">Spunta quello che è fatto${raw.get("sync", null) ? ": lo vede anche la famiglia" : ""}. Le liste per uscire si azzerano con un tocco e sono pronte per la volta dopo.</p>
+      ${CHECKLISTS.map(l => { const c = listCount(l); return `<a class="card list-card" href="#/strumenti/lista-${l.id}"><div class="big-emoji">${l.e}</div><div class="grow"><h3>${esc(l.t)}</h3><div class="meta">${esc(l.sub)}</div><div class="progress slim"><i style="width:${Math.round(c.n / c.tot * 100)}%"></i></div></div><span class="small muted">${c.n}/${c.tot}</span></a>`; }).join("")}`;
+  }
+  function viewList(id) {
+    const l = CHECKLISTS.find(x => x.id === id);
+    if (!l) return `<div class="empty"><b>🤔</b>Lista non trovata. <a href="#/strumenti/liste">Tutte le liste</a></div>`;
+    const c = listCount(l);
+    return `<div class="hero" style="padding:16px 18px"><h2 style="margin:0">${l.e} ${esc(l.t)}</h2><div class="small">${esc(l.sub)}</div><div class="progress"><i style="width:${Math.round(c.n / c.tot * 100)}%"></i></div><div class="small muted">${c.n} su ${c.tot}${c.n === c.tot ? " · tutto pronto! 🎉" : ""}</div></div>
+      ${l.groups.map(g => `<div class="card"><div class="card-kicker">${esc(g.t)}</div>${g.items.map(([k, t]) => { const key = l.id + "." + k; return `<label class="check"><input type="checkbox" data-act="check-toggle" data-key="${key}" ${checks[key] ? "checked" : ""}><span class="grow${checks[key] ? " ck-done" : ""}">${esc(t)}</span></label>`; }).join("")}</div>`).join("")}
+      ${c.n ? `<button class="btn ghost block" data-act="check-reset" data-id="${l.id}">↺ Togli tutte le spunte</button>` : ""}
+      ${id === "casa" ? `<p class="disclaimer">Mettiti a terra, alla sua altezza, e guarda le stanze da lì: è il modo migliore per trovare quello che manca.</p>` : ""}`;
+  }
+
+  /* --- Rumore bianco: suoni creati sul telefono, funzionano senza connessione --- */
+  const NOISES = { bianco: ["🌫️", "Rumore bianco", "Come un ventilatore o il phon"], marrone: ["🌧️", "Rumore profondo", "Più cupo, come una pioggia lontana"], onde: ["🌊", "Onde del mare", "Va e viene, lento"], cuore: ["💗", "Battito del cuore", "Come nella pancia"] };
+  let noise = null, noiseMin = 30;
+  function noiseWav(kind) {
+    const sr = 22050, sec = kind === "cuore" ? 8 : 16, len = sr * sec, fade = sr, x = new Float32Array(len + fade);
+    if (kind === "cuore") {
+      const beat = (t0, f, a) => { for (let i = 0; i < sr * 0.16; i++) { const j = Math.floor(t0 * sr) + i; if (j < len) x[j] += a * Math.sin(2 * Math.PI * f * i / sr) * Math.exp(-i / (sr * 0.045)) * Math.min(1, i / 90); } };
+      for (let s = 0; s < sec; s += 1) { beat(s, 58, 1); beat(s + 0.32, 72, 0.6); }
+    } else {
+      let b0 = 0, b1 = 0, b2 = 0, br = 0;
+      for (let i = 0; i < x.length; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + w * 0.0990460; b1 = 0.96300 * b1 + w * 0.2965164; b2 = 0.57000 * b2 + w * 1.0526913;   // rumore rosa
+        br = (br + 0.02 * w) / 1.02;                                                                             // rumore marrone
+        x[i] = kind === "bianco" ? w * 0.6 + (b0 + b1 + b2) * 0.08 : kind === "marrone" ? br * 3.2 : (b0 + b1 + b2 + w * 0.18) * (0.28 + 0.72 * Math.pow(Math.sin(Math.PI * i / (sr * 8)), 2));
+      }
+      for (let i = 0; i < fade; i++) { const a = i / fade; x[i] = x[i] * Math.sqrt(a) + x[len + i] * Math.sqrt(1 - a); }   // inizio e fine combaciano: non si sente lo stacco
+    }
+    let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(x[i]));
+    const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf), str = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, "RIFF"); v.setUint32(4, 36 + len * 2, true); str(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, len * 2, true);
+    for (let i = 0; i < len; i++) v.setInt16(44 + i * 2, x[i] / peak * 0.6 * 32767, true);
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function noisePlay(kind) {
+    noiseStop();
+    const url = URL.createObjectURL(noiseWav(kind)), a = new Audio(url);
+    a.loop = true;
+    noise = { a, url, kind, end: noiseMin ? Date.now() + noiseMin * 6e4 : 0, iv: setInterval(noiseTick, 1000) };
+    a.addEventListener("timeupdate", noiseTick);
+    a.addEventListener("pause", () => { if (noise && noise.a === a) { noiseStop(); noiseRedraw(); } });   // fermato dallo schermo di blocco o da una telefonata
+    if ("mediaSession" in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: NOISES[kind][1], artist: "Piccoli Passi" });
+    return a.play().catch(() => { noiseStop(); noiseRedraw(); toast("Il telefono non mi lascia suonare: riprova con un altro tocco"); });
+  }
+  function noiseStop() {
+    if (!noise) return;
+    const n = noise; noise = null;
+    clearInterval(n.iv); n.a.pause(); n.a.removeAttribute("src"); URL.revokeObjectURL(n.url);
+  }
+  const noiseLeft = () => (noise && noise.end ? Math.max(0, Math.ceil((noise.end - Date.now()) / 6e4)) : 0);
+  function noiseTick() {
+    if (!noise) return;
+    if (noise.end && Date.now() >= noise.end) { noiseStop(); noiseRedraw(); return; }
+    document.querySelectorAll("[data-noise-left]").forEach(e => { e.textContent = noise.end ? "si spegne tra " + plural(noiseLeft(), "minuto", "minuti") : "va avanti finché non lo fermi"; });
+  }
+  const noiseRedraw = () => { if (sheet.hidden && !editing() && /^#\/(strumenti|oggi)/.test(location.hash)) render(true); };
+  const noiseBar = () => (noise ? `<div class="card lg-live"><span class="lg-ic lc-blue">🎵</span><div class="grow"><b>${NOISES[noise.kind][1]}</b><div class="small muted" data-noise-left>${noise.end ? "si spegne tra " + plural(noiseLeft(), "minuto", "minuti") : "va avanti finché non lo fermi"}</div></div><button class="btn small" data-act="noise-stop">Ferma</button></div>` : "");
+  function viewNoise() {
+    return `${noiseBar()}
+      <div class="card-kicker" style="margin:4px 2px">Si spegne da solo dopo</div>
+      <div class="segmented">${[[15, "15 min"], [30, "30 min"], [60, "1 ora"], [0, "Mai"]].map(([v, l]) => `<button class="${noiseMin === v ? "on" : ""}" data-act="noise-timer" data-v="${v}">${l}</button>`).join("")}</div>
+      ${Object.keys(NOISES).map(k => { const [e, t, s] = NOISES[k], on = noise && noise.kind === k; return `<button class="card list-card as-btn${on ? " tint-blue" : ""}" data-act="${on ? "noise-stop" : "noise-play"}" data-k="${k}"><div class="big-emoji">${e}</div><div class="grow"><h3>${t}</h3><div class="meta">${s}</div></div><span class="play">${on ? "⏸" : "▶"}</span></button>`; }).join("")}
+      <div class="note small">🔈 <b>Volume basso</b>: come una doccia sentita dalla stanza accanto. Telefono ad <b>almeno 2 metri</b> dal lettino, mai dentro, e spento quando si è addormentat${oa()}. Con il telefono collegato alla rete elettrica, tieni il cavo lontano da ${settings.sex === "f" ? "lei" : "lui"}.</div>
+      <p class="small muted">È un aiuto, non una necessità: se si addormenta senza, tanto meglio.</p>`;
+  }
+
+  /* --- Scadenze e aiuti per le famiglie --- */
+  function aidDue(x) {
+    if (!x.every) return null;
+    const t = today0(), d = new Date(t.getFullYear(), x.every[0] - 1, x.every[1]);
+    return d < t ? new Date(t.getFullYear() + 1, x.every[0] - 1, x.every[1]) : d;
+  }
+  const aidNow = x => { if (!x.show) return false; const mo = today0().getMonth() + 1; return x.show[0] <= x.show[1] ? mo >= x.show[0] && mo <= x.show[1] : mo >= x.show[0] || mo <= x.show[1]; };
+  const aidList = () => AIDS.filter(x => ageM() >= x.age[0] && ageM() <= x.age[1]).sort((a, b) => aidNow(b) - aidNow(a));
+  function viewAids() {
+    return `<p class="small muted">Le cose da ricordare quando c'è un bimbo piccolo. Regole e importi cambiano spesso: prima di fare domanda controlla sempre il sito ufficiale o un CAF (patronato).</p>
+      ${aidList().map(x => { const due = aidDue(x), now = aidNow(x); return `<details class="group"${now ? " open" : ""}><summary><span>${x.e} ${esc(x.t)}${now ? ` <span class="tag peach">periodo giusto</span>` : ""}</span></summary><div class="prose" style="padding:0 16px 14px">
+        <p>${esc(x.d)}</p><ul>${x.more.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+        <div class="btn-row">${due ? `<button class="btn ghost small" data-act="aid-rem" data-id="${x.id}">🔔 Ricordamelo</button>` : ""}
+          ${x.link ? `<a class="btn ghost small" href="${x.link}" target="_blank" rel="noopener">🔗 ${esc(x.site)}</a>` : homeOf() && homeOf().site ? `<a class="btn ghost small" href="${esc(homeOf().site)}" target="_blank" rel="noopener">🔗 Sito del Comune</a>` : ""}</div></div></details>`; }).join("")}
+      <p class="disclaimer">Informazioni generali, aggiornate a dicembre 2026. Non sostituiscono INPS, CAF o consulente del lavoro.</p>`;
+  }
+
+  /* --- Documenti in PDF: riepilogo per il pediatra e scheda per chi lo tiene --- */
+  const canSharePdf = () => !!(navigator.canShare && navigator.canShare({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] }));
+  const pdfButtons = act => `<div class="btn-row">${canSharePdf() ? `<button class="btn" data-act="${act}" data-v="share" style="flex:1">📤 Condividi o stampa</button>` : ""}<button class="btn${canSharePdf() ? " ghost" : ""}" data-act="${act}" data-v="save" style="flex:1">⬇️ Scarica il PDF</button></div>`;
+  const slug = () => (normTxt(settings.name || "bimbo").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "bimbo");
+  // Medie dei giorni in cui si è segnato qualcosa (i giorni vuoti non contano)
+  function periodStats(n) {
+    const ds = Array.from({ length: n }, (_, i) => daySummary(iso(addDays(today0(), -i - 1)))), avg = k => { const v = ds.map(x => x[k]).filter(Boolean); return v.length ? { v: v.reduce((a, b) => a + b, 0) / v.length, n: v.length } : null; };
+    const from = iso(addDays(today0(), -n)), poo = diaryAll().filter(x => x.type === "pannolino" && x.date >= from && ["cacca", "entrambi"].includes(x.kind));
+    return { sonno: avg("sonno"), latte: avg("latte"), ml: avg("ml"), pasto: avg("pasto"), pannolino: avg("pannolino"), poo };
+  }
+  const r1 = v => String(Math.round(v * 10) / 10).replace(".", ",");
+  const heads = () => FOODS.filter(f => foods[f.id]);
+  function viewPedDoc() {
+    const n = Number(ui.pedN || 14), st = periodStats(n), open = questions.filter(q => !q.done).length, any = st.sonno || st.latte || st.pasto || st.pannolino;
+    const li = (k, v) => `<div class="fv-row"><span>${k}</span><b>${v}</b></div>`;
+    return `<div class="card"><div class="card-kicker">🩺 Cosa contiene</div>
+        ${li("Misure di crescita", growth.length || "nessuna")}${li("Cibi provati", heads().length)}${li("Domande da fare", open)}
+        ${any ? "" : `<p class="small muted" style="margin:8px 0 0">Nel diario non c'è ancora molto: segnando pappe, poppate e nanne per qualche giorno il riepilogo diventa più utile.</p>`}
+        <p class="small muted" style="margin:8px 0 0">In più: medie di pappe, latte, sonno e pannolini, febbre e farmaci, allergeni e reazioni, tappe raggiunte, bilanci e vaccini fatti.</p></div>
+      <div class="card-kicker" style="margin:4px 2px">Medie degli ultimi</div>
+      <div class="segmented">${[[7, "7 giorni"], [14, "14 giorni"], [30, "30 giorni"]].map(([v, l]) => `<button class="${n === v ? "on" : ""}" data-act="set" data-k="pedN" data-v="${v}">${l}</button>`).join("")}</div>
+      ${pdfButtons("pdf-ped")}
+      <a class="card list-card" href="#/salute" data-act="set" data-k="healthTab" data-v="domande" style="margin-top:12px"><div class="big-emoji">❓</div><div class="grow"><h3>Domande per la visita</h3><div class="meta">${open ? plural(open, "domanda pronta", "domande pronte") : "Aggiungile: finiscono nel PDF"}</div></div><span class="muted">›</span></a>`;
+  }
+  const dShort = s => fmt(parseISO(s), { day: "2-digit", month: "2-digit", year: "numeric" });
+  function pedPdf(n) {
+    const a = age(), who = settings.name || "il bimbo", st = periodStats(n), d = PiccoloPdf({ title: "Riepilogo per il pediatra - " + who, footer: "Piccoli Passi · dati segnati dai genitori, non sono misure cliniche" });
+    d.h1("Riepilogo di " + who, "Per il pediatra · " + fmt(today0(), { day: "numeric", month: "long", year: "numeric" }));
+    d.kv("Età", ageText(a) + (settings.birth ? " (nat" + oa() + " il " + dShort(settings.birth) + ")" : ""));
+    if (settings.feed) d.kv("Allattamento", { seno: "al seno", artificiale: "con formula", misto: "misto" }[settings.feed] || settings.feed);
+    const gs = growth.slice().sort((x, y) => y.date.localeCompare(x.date)).slice(0, 6), cell = (g, mk) => { const M0 = METRICS[mk], v = g[M0.k], p = v && percentile(mk, g.date, v); return v ? num(v, M0.dec) + " " + M0.u + (p ? "  (" + p + " perc.)" : "") : "–"; };
+    d.h2("Crescita");
+    if (gs.length) d.table([{ t: "Data", w: 2 }, { t: "Peso", w: 3 }, { t: "Lunghezza", w: 3 }, { t: "Testa", w: 3 }], gs.map(g => [dShort(g.date), cell(g, "weight"), cell(g, "length"), cell(g, "head")])); else d.p("Nessuna misura segnata.", { color: "#7A6A62" });
+    if (gs.length) d.p("Percentili delle curve OMS, calcolati dall'app.", { size: 8.5, color: "#7A6A62" });
+    d.h2("Giornata tipo (media degli ultimi " + n + " giorni)");
+    const v = (x, t) => (x ? t(x.v) + "  (" + plural(x.n, "giorno segnato", "giorni segnati") + ")" : "non segnato");
+    d.kv("Latte", v(st.latte, x => r1(x) + (r1(x) === "1" ? " poppata" : " poppate") + " o biberon al giorno") + (st.ml ? ", biberon " + Math.round(st.ml.v) + " ml al giorno" : ""));
+    d.kv("Pappe", v(st.pasto, x => r1(x) + " al giorno")); d.kv("Sonno", v(st.sonno, x => durTxt(Math.round(x)) + " nelle 24 ore"));
+    d.kv("Pannolini", v(st.pannolino, x => r1(x) + " al giorno"));
+    if (st.poo.length) { const c = {}; st.poo.forEach(x => { const l = (POO_CONS.find(y => y[0] === x.cons) || [])[2]; if (l) c[l] = (c[l] || 0) + 1; }); const odd = st.poo.filter(x => (POO_COL.find(y => y[0] === x.col) || [])[3]);
+      d.kv("Cacca", plural(st.poo.length, "volta", "volte") + (Object.keys(c).length ? ": " + Object.keys(c).map(k => k + " " + c[k]).join(", ") : "") + (odd.length ? ". Colore da segnalare: " + odd.map(x => (POO_COL.find(y => y[0] === x.col))[2] + " il " + dShort(x.date)).join(", ") : "")); }
+    const from90 = iso(addDays(today0(), -90)), sick = diaryAll().filter(x => x.type === "salute" && x.date >= from90).sort((x, y) => (y.date + (y.time || "")).localeCompare(x.date + (x.time || "")));
+    d.h2("Febbre, sintomi e farmaci (ultimi 3 mesi)");
+    if (sick.length) d.table([{ t: "Quando", w: 2.4 }, { t: "Temp.", w: 1.4 }, { t: "Sintomi e note", w: 5 }, { t: "Farmaco", w: 3 }], sick.slice(0, 25).map(x => [dShort(x.date) + (x.time ? " " + x.time : ""), x.temp ? String(x.temp).replace(".", ",") + " °C" : "", [x.sym, x.note].filter(Boolean).join(". "), x.med || ""])); else d.p("Niente da segnalare.", { color: "#7A6A62" });
+    d.h2("Svezzamento");
+    const al = KEY_ALLERGENS.filter(allergenIntroduced), nal = KEY_ALLERGENS.filter(k => !allergenIntroduced(k)), reac = FOODS.filter(f => foods[f.id] && foods[f.id].r === "reaz"), alN = xs => xs.map(k => ALLERGENS[k].n.toLowerCase()).join(", ");
+    d.kv("Cibi provati (" + heads().length + ")", heads().map(f => f.n.toLowerCase()).join(", ")); d.kv("Allergeni introdotti", alN(al)); d.kv("Ancora da introdurre", nal.length ? alN(nal) : "nessuno");
+    d.kv("Reazioni segnate", reac.length ? reac.map(f => f.n + (foods[f.id].note ? " (" + foods[f.id].note + ")" : "")).join("; ") : "nessuna");
+    const mil = MILESTONES.flatMap(x => x.items).map(t => ({ t, v: msOf(t) })).filter(x => x.v).sort((x, y) => y.v.date.localeCompare(x.v.date)).slice(0, 10);
+    d.h2("Sviluppo");
+    if (mil.length) mil.forEach(x => d.li(x.t + " (" + dShort(x.v.date) + ")", { size: 9.5 })); else d.p("Nessuna tappa segnata.", { color: "#7A6A62" });
+    if (teethOut().length) d.li("Dentini spuntati: " + teethOut().length, { size: 9.5 });
+    const doneH = CHECKUPS.map(c => ["c:" + c.id, c.t]).concat(VACCINES.map(x => ["v:" + x.id, "Vaccini: " + x.items.join(", ")])).filter(([k]) => health[k]);
+    if (doneH.length) { d.h2("Bilanci e vaccini segnati come fatti"); doneH.forEach(([k, t]) => d.li(t + " (" + dShort(health[k]) + ")", { size: 9.5 })); }
+    const qs = questions.filter(q => !q.done);
+    d.h2("Domande per la visita");
+    qs.forEach(q => { d.li(q.q, { size: 10.5, mark: "–" }); d.gap(16); d.ensure(4); d.line(d.M + 13, d.y - 4, d.W - d.M, d.y - 4); });
+    for (let i = 0; i < 3; i++) { d.ensure(24); d.gap(22); d.line(d.M, d.y - 4, d.W - d.M, d.y - 4); }
+    return d.bytes();
+  }
+
+  function viewCareDoc() {
+    const c = contacts, f = (k, l, t, ph) => `<label class="field"><span>${l}</span><input type="${t}" name="${k}" value="${esc(c[k] || "")}" placeholder="${ph || ""}"></label>`;
+    return `<p class="small muted">Un foglio con tutto quello che serve a chi sta con ${settings.name ? esc(settings.name) : "lui"}: numeri, cosa può mangiare, menu di oggi e domani, nanna, abitudini. Completa i campi una volta sola.</p>
+      <form class="card" id="careForm">
+        <div class="cols">${f("p1Name", "Genitore 1", "text", "Nome")}${f("p1Tel", "Telefono", "tel")}</div>
+        <div class="cols">${f("p2Name", "Genitore 2", "text", "Nome")}${f("p2Tel", "Telefono", "tel")}</div>
+        <label class="field"><span>Abitudini e consigli</span><textarea name="note" rows="6" placeholder="Es. Si addormenta con il pupazzo coniglio e la lucina. Quando piange spesso ha sonno. Il ciuccio solo per la nanna. In casa le chiavi sono…">${esc(settings.careNote || "")}</textarea></label>
+        <button class="btn block" type="submit">Salva</button>
+        ${c.pedTel ? "" : `<p class="small muted" style="margin:10px 0 0">Manca il numero del pediatra: aggiungilo in <a href="#/emergenze">Emergenze</a>.</p>`}
+      </form>
+      ${pdfButtons("pdf-care")}
+      <p class="small muted" style="margin-top:12px">Contiene numeri di telefono e dati del bimbo: mandala solo a chi serve. Rifalla ogni tanto, i cibi provati cambiano in fretta.</p>`;
+  }
+  function carePdf() {
+    const a = age(), m = a ? a.m : 6, who = settings.name || "il bimbo", c = contacts, C = { red: "#A3312A", redS: "#FBE3E0", green: "#2F6B50", greenS: "#E2F0E8" };
+    const d = PiccoloPdf({ title: "Scheda di " + who, footer: "Piccoli Passi · aggiornata al " + fmt(today0(), { day: "numeric", month: "long", year: "numeric" }) });
+    d.h1("Scheda di " + who, (a ? ageText(a) + " · nat" + oa() + " il " + dShort(settings.birth) : "") + " · per chi si prende cura di " + (settings.sex === "f" ? "lei" : "lui"));
+    const tels = [["Emergenza sanitaria", "118"], [c.p1Name || "Genitore", c.p1Tel], [c.p2Name || "Genitore", c.p2Tel], ["Pediatra" + (c.pedName ? " " + c.pedName : ""), c.pedTel], ["Guardia medica", c.gmTel], [c.otherName || "Altro contatto", c.otherTel], ["Centro Antiveleni (24 ore)", "800 011 858"]].filter(x => x[1]);
+    const rows = Math.ceil(tels.length / 2), h = rows * 27 + 12, y0 = d.y;
+    d.rect(d.M, y0, d.inner, h, { fill: C.redS, r: 8 });
+    tels.forEach(([k, v], i) => { const x = d.M + 12 + (i % 2) * d.inner / 2, y = y0 + 16 + Math.floor(i / 2) * 27; d.text(k, x, y, { size: 8.5, color: C.red }); d.text(v, x, y + 12, { size: 12, bold: true }); });
+    d.y = y0 + h + 4;
+    d.h2("Attenzione");
+    const reac = FOODS.filter(f => foods[f.id] && foods[f.id].r === "reaz"), nal = KEY_ALLERGENS.filter(k => !allergenIntroduced(k));
+    if (reac.length) d.li("Ha avuto una reazione con: " + reac.map(f => f.n.toLowerCase()).join(", ") + ". NON darli.", { bold: true, color: C.red });
+    if (nal.length) d.li("Non ancora provati, quindi da non dare: " + nal.map(k => ALLERGENS[k].n.toLowerCase()).join(", ") + ".");
+    d.li((m < 12 ? "Mai miele, latte vaccino da bere, sale e zucchero. " : m < 24 ? "Niente dolci e zucchero, pochissimo sale. " : "") + "Mai cibi piccoli, duri o tondi: frutta secca intera, uva e pomodorini interi, carote crude, popcorn, caramelle.");
+    d.li("Mangia sempre sedut" + oa() + ", dritt" + oa() + ", con un adulto accanto. Assaggia la pappa: dev'essere tiepida.");
+    d.li("Dorme sempre a pancia in su, nel lettino vuoto: niente cuscini, coperte o peluche. Mai sol" + oa() + " su divano, fasciatoio o nell'acqua.");
+    d.h2("Se si soffoca");
+    d.p(m < 12 ? "Se tossisce forte, incoraggialo a tossire e non mettere le dita in bocca. Se non respira, non piange o non tossisce: fai chiamare il 118 in vivavoce. A testa in giù sull'avambraccio, 5 colpi tra le scapole; poi a pancia in su, 5 compressioni al centro del petto. Alterna finché respira. Se perde conoscenza, segui le istruzioni del 118."
+      : "Se tossisce forte, incoraggialo a tossire e non mettere le dita in bocca. Se non respira o non parla: fai chiamare il 118 in vivavoce. Piegato in avanti, 5 colpi tra le scapole; poi 5 spinte sopra l'ombelico, verso l'alto. Alterna finché respira. Se perde conoscenza, segui le istruzioni del 118.");
+    const t = iso(today0()), tm = iso(addDays(today0(), 1)), menu = [[t, "Oggi"], [tm, "Domani"]].map(([k, l]) => [l, MEAL_KEYS.map(x => [x, recipeById(slotOf(k, x)), leftSrc(k, x)]).filter(x => x[1])]).filter(x => x[1].length);
+    if (menu.length) { d.h2("Menu"); menu.forEach(([l, xs]) => d.kv(l, xs.map(([x, r, src]) => cap(x) + ": " + r.t + (src ? " (già pronta in frigo: scaldala bene, una volta sola)" : "")).join("\n"))); }
+    if (heads().length) {
+      d.h2("Cosa può mangiare: cibi già provati");
+      FOOD_CATS.forEach(ct => { const xs = FOODS.filter(f => f.cat === ct.id && foods[f.id] && foods[f.id].r !== "reaz"); if (xs.length) d.kv(ct.n, xs.map(f => f.n.toLowerCase() + (foods[f.id].r === "no" ? " (non gli piace)".replace("gli", settings.sex === "f" ? "le" : "gli") : "")).join(", ")); });
+    }
+    const st = periodStats(14), sa = sleepAge(m), bot = diaryAll().filter(x => x.type === "latte" && x.kind === "biberon" && x.ml).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time))[0];
+    d.h2("Latte e nanna");
+    if (settings.feed || st.latte) d.kv("Latte", [{ seno: "Al seno", artificiale: "Formula, con il biberon", misto: "Seno e biberon" }[settings.feed] || "", st.latte ? "circa " + plural(Math.round(st.latte.v), "volta", "volte") + " al giorno" : "", bot ? "ultimo biberon segnato: " + bot.ml + " ml" : ""].filter(Boolean).join("; "));
+    if (sa) d.kv("Nanna", "Di solito " + (sa.naps === "1" ? "un riposino" : sa.naps + " riposini") + " di giorno. Dopo " + hTxt(sa.wake[0]) + "-" + hTxt(sa.wake[1]) + " ore di veglia ha sonno: sbadiglia, si strofina gli occhi, diventa nervos" + oa() + ".");
+    if (settings.careNote) { d.h2("Abitudini e consigli dei genitori"); d.p(settings.careNote, { size: 10.5 }); }
+    return d.bytes();
+  }
+
+  /* --- Ricerca in tutta l'app --- */
+  const stripTags = h => String(h).replace(/<[^>]+>/g, " ").replace(/&\w+;/g, " ").replace(/\s+/g, " ");
+  function buildIndex() {
+    const x = [], add = (g, e, t, sub, to, hay, set) => x.push({ g, e, t, sub, to, set, k: normTxt(g === "Sezioni" ? t + " " + hay : t), hay: normTxt(t + " " + (sub || "") + " " + (hay || "")) });
+    [["🗓️", "Menu della settimana", "Proposte, due dosi, PDF", "#/settimana", "piano pappe pranzo cena stampare"], ["🛒", "Lista della spesa", "", "#/spesa", "ingredienti comprare"], ["🦷", "Dentini", "", "#/strumenti/dentini", "denti gengive"], ["🎵", "Rumore bianco", "", "#/strumenti/rumore", "suoni nanna onde phon"],
+      ["👵", "Scheda per chi lo tiene", "", "#/strumenti/scheda", "nonni nido baby-sitter babysitter"], ["🩺", "Riepilogo per il pediatra", "", "#/strumenti/pediatra", "visita pdf"], ["📈", "Curve di crescita", "", "#/salute", "peso altezza lunghezza percentili testa", { healthTab: "crescita" }],
+      ["💉", "Vaccinazioni e bilanci di salute", "", "#/salute", "agenda appuntamenti vaccini vaccino visita", { healthTab: "agenda" }], ["🔔", "Promemoria", "", "#/salute", "vitamina d farmaco avviso sveglia", { healthTab: "promemoria" }], ["❓", "Domande per il pediatra", "", "#/salute", "visita", { healthTab: "domande" }], ["🌱", "Tappe dello sviluppo", "", "#/giochi", "gattona cammina parla siede", { playTab: "tappe" }],
+      ["⚠️", "Percorso allergeni", "", "#/allergeni", "arachidi uovo pesce allergia"], ["📒", "Cibi provati", "", "#/cibi", "assaggi reazione"], ["📷", "Ricordi e foto", "", "#/diario", "album immagini", { dTab: "foto" }], ["📊", "Andamento di sonno, latte e pannolini", "", "#/diario", "statistiche grafici", { dTab: "trend" }],
+      ["👨‍👩‍👧", "Condividere con la famiglia", "", "#/impostazioni", "partner nonni invito codice sincronizzare"], ["💾", "Copia di sicurezza ed esportazione", "", "#/impostazioni", "backup dati importare"], ["📍", "Eventi vicino a casa", "", "#/eventi", "weekend biblioteca"]]
+      .forEach(([e, t, s, to, h, set]) => add("Sezioni", e, t, s, to, h, set));
+    CAN_EAT.forEach(f => add("Può mangiarlo?", f.e, f.n, CE_TXT[canEat(f, ageM())][0] + " " + CE_TXT[canEat(f, ageM())][1] + (canEat(f, ageM()) === "no" ? ", " + fromTxt(f.from) : ""), "#/posso", "", { ceQ: f.n, ceF: "tutti" }));
+    RECIPES.forEach(r => add("Ricette", r.e, r.t, "dai " + r.m + " mesi · " + r.min + " min", "#/ricetta/" + r.id, r.ing.join(" ")));
+    EMERGENCY_GUIDE.forEach(g => add("Emergenze", g.e, g.t, "", "#/emergenze", stripTags(g.html)));
+    CARE_GUIDES.forEach(g => add("Cure e salute", g.e, g.t, g.sub, "#/salute", stripTags(g.html), { healthTab: "cura", careOpen: g.id }));
+    GUIDE.forEach(g => add("Guida allo svezzamento", g.e, g.t, g.sub, "#/sezione/" + g.id, stripTags(g.html)));
+    ACTIVITIES.forEach(g => add("Giochi", g.e, g.t, g.min + "-" + g.max + " mesi", "#/attivita/" + g.id, [g.how, g.why].flat().join(" ")));
+    CHECKLISTS.forEach(l => add("Liste pronte", l.e, l.t, l.sub, "#/strumenti/lista-" + l.id, listItems(l).map(i => i[1]).join(" ")));
+    AIDS.forEach(l => add("Scadenze e aiuti", l.e, l.t, "", "#/strumenti/aiuti", l.d + " " + l.more.join(" ")));
+    MONTH_GUIDE.forEach((e, i) => add("Mese per mese", "📆", (e.m === e.to ? plural(e.m, "mese", "mesi") : e.m + "-" + e.to + " mesi") + ": " + e.t, "", "#/mese/" + i, e.items.map(v => v.t + " " + v.expect + " " + v.how).join(" ")));
+    return x;
+  }
+  // Tutte le parole devono esserci; prima i titoli che cominciano con la ricerca, poi quelli che la contengono, poi i testi
+  function searchAll(q) {
+    const words = normTxt(q).split(/[\s']+/).filter(Boolean);
+    if (words.join("").length < 2) return null;
+    const exact = searchWords(words);
+    return exact.some(v => v.r < 2) ? exact : searchWords(words.map(w => (w.length > 4 ? w.replace(/[aeio]$/, "") : w)));   // «vaccino» trova anche «vaccini»
+  }
+  function searchWords(ws) {
+    searchIndex = searchIndex || buildIndex();
+    const rank = x => { const h = " " + x.k; return ws.every(w => h.includes(" " + w)) ? 0 : ws.every(w => x.k.includes(w)) ? 1 : 2; };
+    return searchIndex.filter(x => ws.every(w => (w.length < 4 ? (" " + x.hay).includes(" " + w) : x.hay.includes(w)))).map(x => ({ x, r: rank(x) })).sort((a, b) => a.r - b.r);
+  }
+  function viewSearch() {
+    const res = searchAll(ui.gQ || ""), row = x => `<button class="food" data-act="jump" data-to="${esc(x.to)}" data-set="${esc(JSON.stringify(x.set || {}))}"><span class="st">${x.e}</span><span class="grow">${esc(x.t)}${x.sub ? `<br><span class="small muted">${esc(x.sub)}</span>` : ""}</span><span class="muted">›</span></button>`;
+    let body = `<p class="small muted">Prova con:</p><div class="chips wrap">${["miele", "febbre", "zucca", "dentini", "tosse", "nido", "vaccini", "gattona", "borsa"].map(w => `<button class="chip" data-act="search-word" data-v="${w}">${w}</button>`).join("")}</div>`;
+    if (res && !res.length) body = `<div class="empty"><b>🔎</b>Niente con «${esc(ui.gQ)}».<br>Prova con una parola sola, più semplice.</div>`;
+    else if (res) {
+      const top = res.filter(v => v.r < 2), rest = res.filter(v => v.r === 2), by = {};
+      (top.length ? top : rest).forEach(({ x }) => { (by[x.g] = by[x.g] || []).push(x); });
+      const group = ([g, xs]) => `<div class="section-title"><h2>${g}</h2><span class="small muted">${xs.length > 6 ? "primi 6 di " + xs.length : ""}</span></div><div class="card" style="padding:4px 0">${xs.slice(0, 6).map(row).join("")}</div>`;
+      body = Object.entries(by).map(group).join("") + (top.length && rest.length ? `<details class="group" style="margin-top:14px"><summary>Se ne parla anche qui (${rest.length})</summary>${rest.slice(0, 20).map(({ x }) => row(x)).join("")}</details>` : "");
+    }
+    return `<input class="search" type="search" id="gQ" placeholder="Cerca ricette, cibi, consigli…" value="${esc(ui.gQ || "")}" data-input="gQ" aria-label="Cerca in tutta l'app" autocomplete="off"><div id="results">${body}</div>`;
+  }
+
   /* ---------------- Condivisione con la famiglia ---------------- */
   // Ogni dato diventa un «record» (chiave → valore). I telefoni si scambiano solo i record cambiati;
   // il servizio Google (sync/piccoli-passi-sync.gs) tiene, per ogni record, la modifica più recente.
   // "var" perché queste variabili servono già durante l'avvio (prima che il codice arrivi qui)
-  var SYNC_KID_MAPS = ["foods", "ready", "done", "health", "plan", "ms", "remDone"];
+  var SYNC_KID_MAPS = ["foods", "ready", "done", "health", "plan", "ms", "remDone", "teeth"];
   var SYNC_KID_LISTS = ["growth", "appts", "questions", "diary", "rem"];
   var SYNC_LOCAL_ONLY = ["sync", "activeKid", "evKm", "theme", "installDismissed", "feed", "cookMode", "photoQueue", "photoShare", "me", "onboarded", "lastBackup", "notified"];
   var syncing = false, syncTimer = null, applyingRemote = false, pendingRender = false;
@@ -3090,12 +3477,13 @@
     (raw.get("myEvents", []) || []).forEach(x => { if (x && x.id) f["myEvents:" + x.id] = x; });
     (raw.get("shop", []) || []).forEach(x => { if (x && x.id) f["shop:" + x.id] = x; });
     const vd = raw.get("videos", {}) || {}; Object.keys(vd).forEach(id => { f["videos:" + id] = vd[id]; });
+    const ck = raw.get("checks", {}) || {}; Object.keys(ck).forEach(id => { f["checks:" + id] = ck[id]; });
     const ct = raw.get("contacts", {}) || {}; if (Object.keys(ct).length) f.contacts = ct;
     const hm = raw.get("home", null); if (hm) f.home = hm;
     return f;
   }
   function unflatten(f) {
-    const ks = [], per = {}, fv = {}, ev = [], vd = {}, sh = [];
+    const ks = [], per = {}, fv = {}, ev = [], vd = {}, sh = [], ck = {};
     let ct = {}, hm = null;
     Object.keys(f).forEach(key => {
       const v = f[key], p = key.split(":");
@@ -3109,6 +3497,7 @@
       else if (p[0] === "favs") fv[p.slice(1).join(":")] = v;
       else if (p[0] === "myEvents") ev.push(v);
       else if (p[0] === "shop") sh.push(v);
+      else if (p[0] === "checks") ck[p.slice(1).join(":")] = v;
       else if (p[0] === "videos") vd[p.slice(1).join(":")] = v;
       else if (key === "contacts") ct = v;
       else if (key === "home") hm = v;
@@ -3124,11 +3513,11 @@
         SYNC_KID_MAPS.forEach(n => raw.set("k." + k.id + "." + n, d[n] || {}));
         SYNC_KID_LISTS.forEach(n => raw.set("k." + k.id + "." + n, (d[n] || []).sort((a, b) => String(a.id).localeCompare(String(b.id)))));
       });
-      raw.set("favs", fv); raw.set("myEvents", ev); raw.set("videos", vd); raw.set("contacts", ct);
+      raw.set("favs", fv); raw.set("myEvents", ev); raw.set("videos", vd); raw.set("contacts", ct); raw.set("checks", ck);
       raw.set("shop", sh.sort((a, b) => String(a.id).localeCompare(String(b.id))));
       if (hm) raw.set("home", hm); else raw.del("home");
     } finally { applyingRemote = false; }
-    favs = fv; myEvents = ev; videos = vd; contacts = ct; home = hm; shop = raw.get("shop", []);
+    favs = fv; myEvents = ev; videos = vd; contacts = ct; home = hm; shop = raw.get("shop", []); checks = ck;
     if (!kids.some(k => k.id === activeKid)) activeKid = kids.length ? kids[0].id : null;
     raw.set("activeKid", activeKid);
     loadKid();
@@ -3262,7 +3651,7 @@
         if (nm) onServer.add(nm);
         // le voci del diario non si cancellano mai davvero (hanno del: true): un «cancellato» arriva da una versione
         // vecchia dell'app che non le conosce, quindi si tengono e si rimandano
-        if (r.d && nm && /^(k:[^:]+:(diary|plan|ms|rem|remDone):|shop:)/.test(nm) && nm in cur) { keepDiary.add(nm); continue; }
+        if (r.d && nm && /^(k:[^:]+:(diary|plan|ms|rem|remDone|teeth):|shop:|checks:)/.test(nm) && nm in cur) { keepDiary.add(nm); continue; }
         if (r.d) { if (nm && nm in cur) { delete cur[nm]; changed = true; } continue; }
         const o = await codec.decode(r);
         if (o) onServer.add(o.n);
@@ -3478,7 +3867,7 @@
   const isRO = () => { const c = raw.get("sync", null); return !!(c && c.ro); };
   const RO_BLOCK = new Set(["log-add", "log-del", "sleep-start", "sleep-stop", "food", "food-again", "food-del", "g-add", "g-del", "ap-add", "ap-del", "ready", "done", "fav",
     "kid-add", "kid-del", "set-sex", "ms-toggle", "plan-slot", "plan-auto", "plan-clear", "shop-add-plan", "shop-toggle", "shop-del", "shop-clear", "rem-add", "rem-done", "rem-del", "ev-add", "ev-del", "home-open", "sync-newfamily", "sync-encrypt", "backup-restore",
-    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add"]);
+    "al-offer", "al-intro", "kid-photo-del", "h-toggle", "q-add", "q-del", "q-toggle", "plan-set", "plan-left", "plan-one", "plan-two", "plan-eat", "plan-opt", "vid-del", "vid-add", "tooth", "tooth-del", "check-toggle", "check-reset", "aid-rem"]);
   // Chi usa questo telefono: compare sulle voci del diario e della spesa
   const me = () => String(raw.get("me", "") || "");
   // Modifiche fatte qui e non ancora arrivate al servizio (per l'indicatore in alto)
@@ -3603,9 +3992,9 @@
       }
     }
     applyingRemote = true;
-    try { Object.keys(localStorage).filter(k => /^pp\.(k\.|kids$|favs$|myEvents$|videos$|contacts$|home$|shop$|photoQueue$)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
+    try { Object.keys(localStorage).filter(k => /^pp\.(k\.|kids$|favs$|myEvents$|videos$|contacts$|home$|shop$|checks$|photoQueue$)/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ }
     applyingRemote = false;
-    kids = []; favs = {}; myEvents = []; videos = {}; contacts = {}; home = null; shop = []; activeKid = null; raw.set("activeKid", null); loadKid();
+    kids = []; favs = {}; myEvents = []; videos = {}; contacts = {}; home = null; shop = []; checks = {}; activeKid = null; raw.set("activeKid", null); loadKid();
     raw.set("sync", Object.assign({}, inv, { seq: 0, meta: {}, last: 0, err: "" }));
     closeSheet(); toast("Collegamento in corso…"); render(false);
     const ok = await syncWithRetry();
@@ -3843,6 +4232,28 @@
         openPlanOpts(); render(true); break;
       }
       case "menu-pdf": openMenuPdf(); break;
+      case "check-toggle": checks[t.dataset.key] = t.checked ? iso(today0()) : null; S.set("checks", checks); render(true); break;
+      case "check-reset": if (confirm("Togliere tutte le spunte di questa lista?")) { Object.keys(checks).filter(k => k.startsWith(t.dataset.id + ".")).forEach(k => { checks[k] = null; }); S.set("checks", checks); render(true); } break;
+      case "tooth": openTooth(t.dataset.id); break;
+      case "tooth-del": setTooth(t.dataset.id, null); closeSheet(); toast("Tolto, anche dal diario"); render(true); break;
+      case "noise-play": noisePlay(t.dataset.k); render(true); break;
+      case "noise-stop": noiseStop(); render(true); break;
+      case "noise-timer": noiseMin = Number(t.dataset.v); if (noise) noise.end = noiseMin ? Date.now() + noiseMin * 6e4 : 0; render(true); break;
+      case "aid-rem": { const x = AIDS.find(v => v.id === t.dataset.id); if (x) openRem(null, null, { e: x.e, t: x.t, kind: "once", start: iso(aidDue(x)), time: "09:00", note: x.site }); break; }
+      case "pdf-ped": { const n = Number(ui.pedN || 14); await sendFile(pedPdf(n), "riepilogo-" + slug() + "-" + iso(today0()) + ".pdf", "application/pdf", t.dataset.v === "share"); break; }
+      case "pdf-care": {
+        const cf = app.querySelector("#careForm");
+        if (touched && cf && !isRO()) cf.requestSubmit();   // campi scritti e non ancora salvati
+        await sendFile(carePdf(), "scheda-" + slug() + ".pdf", "application/pdf", t.dataset.v === "share"); break;
+      }
+      case "search-word": ui.gQ = t.dataset.v; render(true); break;
+      case "jump": {
+        try { Object.assign(ui, JSON.parse(t.dataset.set || "{}")); } catch (err) { /* voce senza impostazioni */ }
+        if (location.hash === t.dataset.to) render(false); else location.hash = t.dataset.to;
+        const cid = ui.healthTab === "cura" && ui.careOpen;
+        if (cid) setTimeout(() => { const d = app.querySelector(`[data-care="${cid}"]`); if (d) d.scrollIntoView({ block: "start" }); }, 120);
+        break;
+      }
       case "pdf-opt": ui.pdf[t.dataset.k] = !ui.pdf[t.dataset.k]; openMenuPdf(); break;
       case "pdf-menu": await sendFile(menuPdf(ui.pdf || {}), "menu-" + iso(weekStart()) + ".pdf", "application/pdf", t.dataset.v === "share"); closeSheet(); break;
       case "plan-auto": {
@@ -3884,6 +4295,8 @@
           const poo = sheet.querySelector("#lgPoo"), side = sheet.querySelector("#lgSide");
           if (poo) poo.hidden = !["cacca", "entrambi"].includes(inp.value);
           if (side) side.hidden = inp.value !== "seno";
+          const ml = sheet.querySelector("#lgMl"), mn = sheet.querySelector("#lgMin");
+          if (ml && mn) { ml.hidden = inp.value === "seno"; mn.hidden = inp.value === "biberon"; }
         }
         break; }
       case "lg-food": { t.classList.toggle("on"); const inp = sheet.querySelector("input[name=foods]");
@@ -4126,7 +4539,7 @@
             if (phs.length) { raw.set("photoQueue", [...new Set((raw.get("photoQueue", []) || []).concat(phs))]); uploadPhotos(); render(true); }
           });
           switchKid(kids.some(k => k.id === data.activeKid) ? data.activeKid : (kids[0] || {}).id || null);
-          favs = raw.get("favs", {}); myEvents = raw.get("myEvents", []); contacts = raw.get("contacts", {}); videos = raw.get("videos", {}); shop = raw.get("shop", []); home = raw.get("home", null);
+          loadShared();
           evKm = raw.get("evKm", 50); theme = raw.get("theme", "auto"); applyTheme();
           toast("Dati importati ✅"); render(false);
         } catch (err) { toast("File non valido"); }
@@ -4224,9 +4637,15 @@
       const q = String(fd.get("q") || "").trim();
       if (q) { questions.push({ id: "q" + Date.now(), q, done: false }); S.set("questions", questions); render(true); }
     } else if (f.id === "contactsForm") {
-      contacts = {};
-      ["pedName", "pedTel", "gmTel", "otherName", "otherTel"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) contacts[k] = v; });
+      ["pedName", "pedTel", "gmTel", "otherName", "otherTel"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) contacts[k] = v; else delete contacts[k]; });
       S.set("contacts", contacts); toast("Numeri salvati ✅"); render(true);
+    } else if (f.id === "careForm") {
+      ["p1Name", "p1Tel", "p2Name", "p2Tel"].forEach(k => { const v = String(fd.get(k) || "").trim(); if (v) contacts[k] = v; else delete contacts[k]; });
+      S.set("contacts", contacts); S.set("settings", Object.assign({}, settings, { careNote: String(fd.get("note") || "").trim() }));
+      toast("Salvato ✅ Ora puoi creare il PDF"); render(true);
+    } else if (f.id === "toothForm") {
+      const first = !teethOut().length;
+      setTooth(f.dataset.id, fd.get("d")); closeSheet(); toast(first ? "Il primo dentino! 🎉 Segnato nel diario" : "Segnato nel diario 🦷"); render(true);
     } else if (f.id === "evForm") {
       const link = String(fd.get("link") || "").trim();
       if (fd.get("start") < iso(today0())) { toast("Questa data è già passata: controlla giorno e anno"); return; }

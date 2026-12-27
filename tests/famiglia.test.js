@@ -66,6 +66,18 @@ const until = async (f, ms) => { const t = Date.now(); let v; while (Date.now() 
     T.is("chi è in sola lettura può invitare solo in sola lettura", JSON.parse(Buffer.from(code, "base64url").toString()).r != null || /ro|r":1/.test(Buffer.from(code, "base64url").toString()), true);
   };
 
+  const tools = async () => {
+    const A = await page({ route: "strumenti/lista-casa", data: { sync: cfg(s.url, "G") } });
+    await A.locator("[data-act=check-toggle]").first().click(); await A.go("strumenti/dentini"); await A.tap("[data-act=tooth][data-id=id1]"); await A.save();
+    await until(async () => Object.keys((await A.ls("sync")).meta || {}).some(k => /teeth/.test(k)));
+    const B = await page({ kid: false }); await B.evaluate(c => localStorage.setItem("pp.sync", JSON.stringify(c)), cfg(s.url, "G")); await B.reload();
+    await until(async () => (await B.ls("k.teeth") || {}).id1);
+    T.is("dentini e liste arrivano all'altro telefono", [!!(await B.ls("k.teeth")).id1.d, !!(await B.ls("checks"))["casa.prese"]], [true, true]);
+    await B.go("strumenti/lista-casa"); await B.locator("[data-act=check-toggle]").first().click();
+    await until(async () => { await wake(A); return !(await A.ls("checks"))["casa.prese"]; });
+    T.is("la spunta tolta torna indietro", (await A.ls("checks"))["casa.prese"], null);
+  };
+
   const twoTabs = async () => {
     const A = await page({ route: "spesa" }), B = await A.ctx.newPage(); await B.goto(T.base + "#/spesa"); await B.waitForTimeout(300);
     const add = async (p, t) => { await p.fill("#shopForm input", t); await p.press("#shopForm input", "Enter"); await p.waitForTimeout(400); };
@@ -73,6 +85,6 @@ const until = async (f, ms) => { const t = Date.now(); let v; while (Date.now() 
     T.is("due copie aperte dell'app non si cancellano a vicenda", (await A.ls("shop")).map(x => x.t).sort(), ["Mele", "Pere", "Riso"]);
   };
 
-  await Promise.all([deletions(), many(), join(), photos(), readonly(), twoTabs()]);
+  await Promise.all([deletions(), many(), join(), photos(), readonly(), tools(), twoTabs()]);
   s.close(); await T.end();
 })();

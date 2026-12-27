@@ -6,9 +6,11 @@ L'app è divisa in cinque sezioni:
 
 - **Oggi**: il riquadro del mese (illustrazione, età, avanzamento, aggiornamento del mese), il diario di oggi con l'aggiunta rapida (pappa, latte, nanna con timer, pannolino, foto, peso), appuntamenti e vaccinazioni in arrivo, allergene da introdurre, consiglio, ricetta, gioco ed eventi del giorno.
 - **Diario**: calendario mensile; per ogni giorno pappe (con i cibi, che entrano da soli tra i cibi provati), latte, nanne (anche a cavallo della mezzanotte), pannolini, peso e misure (che finiscono nelle curve di crescita), salute (febbre, farmaci, sintomi), prime volte, note e foto. Poi **Ricordi** (tutte le foto per mese) e **Andamento** (sonno, poppate, pappe e pannolini delle ultime due settimane).
-- **Pappa**: quasi 100 ricette per il primo anno, dalle prime pappe di una sola verdura o frutta ai piatti a pezzi (quasi tutte con la versione Bimby®), settimana delle pappe con proposta automatica, lista della spesa condivisa, guida allo svezzamento, cibi provati, percorso allergeni.
+- **Pappa**: quasi 100 ricette per il primo anno, dalle prime pappe di una sola verdura o frutta ai piatti a pezzi (quasi tutte con la versione Bimby®), menu della settimana con proposta automatica (si cucina per due dosi, la seconda entro il giorno dopo) ed esportazione in PDF con ricette e spesa, lista della spesa condivisa, «Può mangiarlo?», guida allo svezzamento, cibi provati, percorso allergeni.
 - **Salute**: agenda, promemoria (vitamina D, farmaci ogni tot ore, bilanci e vaccinazioni in arrivo: si aggiungono al calendario del telefono, che avvisa anche ad app chiusa), bilanci, vaccinazioni, curve di crescita OMS, domande per il pediatra, guide «Come si fa», azienda sanitaria della zona; dal 🆘 in alto le emergenze.
-- **Scopri**: giochi, tappe dello sviluppo da spuntare (finiscono nel diario) con i segnali per cui parlarne con il pediatra, mese per mese, libri e filastrocche, eventi e luoghi del proprio comune.
+- **Scopri**: giochi, tappe dello sviluppo da spuntare (finiscono nel diario) con i segnali per cui parlarne con il pediatra, mese per mese, libri e filastrocche, eventi e luoghi del proprio comune, **Strumenti** (rumore bianco, dentini, casa sicura e liste pronte, scadenze e aiuti, scheda in PDF per chi tiene il bimbo, riepilogo in PDF per il pediatra).
+
+In alto, da ogni pagina, la ricerca 🔎 in tutta l'app e le emergenze.
 
 Più figli con profili separati, tema chiaro/scuro, guida al primo avvio.
 
@@ -70,12 +72,17 @@ Installazione sul telefono:
 | `js/data-activities.js` | giochi e attività |
 | `js/data-health.js` | allergeni, bilanci, vaccinazioni, emergenze, guide di cura, libri, filastrocche |
 | `js/data-months.js` | guida mese per mese |
+| `js/data-strumenti.js` | «Può mangiarlo?», sonno per età, dentini, liste pronte, scadenze e aiuti (questi ultimi da ricontrollare ogni anno) |
+| `js/data-dosi.js`, `js/quantita.js` | dosi delle ricette e somma degli ingredienti per la spesa |
+| `js/pdf.js` | creazione dei PDF, senza librerie esterne |
 | `js/data-asl.js` | azienda sanitaria per provincia e comune |
 | `js/data-growth.js` | standard di crescita OMS 0-24 mesi (non modificare) |
 | `js/areas/*.js` | pacchetti di zona |
 | `sync/piccoli-passi-sync.gs` | servizio (Apps Script); `js/sync-script.js` ne contiene una copia per il pulsante «Copia il codice» |
 
 Dopo una modifica, aumenta il numero in `CACHE` dentro `sw.js`, così i telefoni scaricano la nuova versione. Per provarla sul computer: `npx http-server .`
+
+Prove automatiche: `node tests/run.js` (serve Playwright); con un nome si lancia un solo gruppo, per esempio `node tests/run.js diario`.
 
 ---
 
